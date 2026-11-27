@@ -2287,56 +2287,37 @@ window.__ModuleLoader__.load({
         </div>`;
       root.append(wrap);
 
-      let fitObserver = null;
       const fitWrap = () => {
-        const rect = wrap.getBoundingClientRect();
-        const top = rect.top + (window.scrollY || 0);
-        const host = root.parentElement || root;
-        const fillViewport = Math.max(0, window.innerHeight - top);
-        const height = Math.max(host.clientHeight || 0, fillViewport);
-        wrap.style.minHeight = height ? Math.ceil(height) + 'px' : '';
+        const rect = root.getBoundingClientRect();
+        if (!rect.width && !rect.height) return;
+        wrap.style.position = 'fixed';
+        wrap.style.left = Math.round(rect.left) + 'px';
+        wrap.style.top = Math.round(rect.top) + 'px';
+        wrap.style.right = '0px';
+        wrap.style.bottom = '0px';
+        wrap.style.width = 'auto';
+        wrap.style.height = 'auto';
+        wrap.style.minHeight = '0px';
+        wrap.style.overflow = 'hidden';
       };
       fitWrap();
+      let fitObserver = null;
       try {
         if (typeof ResizeObserver === 'function') {
           fitObserver = new ResizeObserver(() => fitWrap());
-          fitObserver.observe(root.parentElement || root);
+          fitObserver.observe(root);
         }
         window.addEventListener('resize', fitWrap);
       } catch { /* ignore */ }
 
       const themeBtn = wrap.querySelector('[data-theme-toggle]');
       const THEME_KEY = 'dsh-vinyl-widget:panelTheme';
-      const paintHostChain = () => {
-        const color = panelTheme === 'dark' ? '#171512' : 'var(--dsw-alias-bg-layer-1, #fdfcf9)';
-        let node = root;
-        for (let i = 0; i < 4 && node; i += 1) {
-          node = node.parentElement;
-          if (!node) break;
-          if (!node.dataset.vpHostBg) {
-            node.dataset.vpHostBg = node.style.backgroundColor || ' ';
-          }
-          node.style.backgroundColor = color;
-        }
-      };
-      const restoreHostChain = () => {
-        let node = root;
-        for (let i = 0; i < 4 && node; i += 1) {
-          node = node.parentElement;
-          if (!node) break;
-          const saved = node.dataset.vpHostBg;
-          if (saved !== undefined) {
-            node.style.backgroundColor = saved === ' ' ? '' : saved;
-            delete node.dataset.vpHostBg;
-          }
-        }
-      };
       const applyTheme = (theme) => {
         const dark = theme === 'dark';
         wrap.classList.toggle('vp-dark', dark);
         if (themeBtn) themeBtn.textContent = dark ? '☀ 亮色' : '☾ 深色';
         try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch { /* ignore */ }
-        try { paintHostChain(); } catch { /* ignore */ }
+
       };
       let panelTheme = 'light';
       try { panelTheme = localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch { /* ignore */ }
@@ -2740,7 +2721,7 @@ window.__ModuleLoader__.load({
         try {
           if (fitObserver) fitObserver.disconnect();
           window.removeEventListener('resize', fitWrap);
-          restoreHostChain();
+
         } catch { /* ignore */ }
       };
     }
