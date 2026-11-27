@@ -1889,6 +1889,7 @@ window.__ModuleLoader__.load({
           box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden;
           padding: 14px 18px 16px; color: var(--dsw-alias-text-1, #1b1a18);
           background: var(--dsw-alias-bg-layer-1, transparent); font-family: inherit; font-size: 13px;
+          letter-spacing: -0.015em;
           display: flex; flex-direction: column;
         }
         .vp-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; flex: none; }
@@ -1902,7 +1903,7 @@ window.__ModuleLoader__.load({
           border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.07));
           display: flex; flex-direction: column; align-items: center; min-height: 0;
         }
-        .vp-stage { position: relative; width: 252px; height: 252px; margin: 2px auto 0; flex: none; }
+        .vp-stage { position: relative; width: 100%; max-width: 320px; aspect-ratio: 1 / 1; margin: 2px auto 0; flex: none; }
         .vp-disc {
           position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
           background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.05), transparent 58%),
@@ -1957,8 +1958,18 @@ window.__ModuleLoader__.load({
         .vp-btn.icon { width: 32px; padding: 0; font-size: 10px; }
         .vp-sep { width: 1px; height: 18px; background: var(--dsw-alias-border-l1, rgba(0,0,0,.12)); margin: 0; }
 
-        .vp-col { flex: 1 1 0; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
-        .vp-col + .vp-col { flex: 1.25 1 0; }
+        .vp-col { min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
+        .vp-colA { flex: 0 0 auto; width: 340px; }
+        .vp-colB { flex: 1 1 0; }
+        .vp-split {
+          flex: none; width: 8px; align-self: stretch; cursor: col-resize; border-radius: 4px;
+          background: transparent; position: relative; margin: 0 -4px;
+        }
+        .vp-split::after {
+          content: ''; position: absolute; left: 3px; top: 12%; bottom: 12%; width: 2px; border-radius: 2px;
+          background: var(--dsw-alias-border-l2, rgba(0,0,0,.08)); transition: background .15s;
+        }
+        .vp-split:hover::after, .vp-split.drag::after { background: rgba(209,88,43,.65); }
         .vp-right { min-height: 0; }
 
         /* compact overrides for the embedded settings */
@@ -2042,7 +2053,9 @@ window.__ModuleLoader__.load({
               <button class="vp-btn" data-speed="78">78</button>
             </div>
           </div>
+          <div class="vp-split" data-split="left" title="拖动调整宽度"></div>
           <div class="vp-col vp-colA"></div>
+          <div class="vp-split" data-split="mid" title="拖动调整宽度"></div>
           <div class="vp-col vp-colB"></div>
         </div>`;
       root.append(wrap);
@@ -2112,6 +2125,61 @@ window.__ModuleLoader__.load({
       });
 
       /* mount the full settings tree, then split its sections into two columns */
+      const leftCol = wrap.querySelector('.vp-left');
+      const colAEl = wrap.querySelector('.vp-colA');
+      const MIN_LEFT = 240, MAX_LEFT = 460, MIN_A = 250, MAX_A = 520;
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const loadCols = () => {
+        try {
+          const raw = JSON.parse(localStorage.getItem('dsh-vinyl-widget:panelCols') || 'null');
+          if (raw && Number.isFinite(raw.left)) leftCol.style.width = clamp(raw.left, MIN_LEFT, MAX_LEFT) + 'px';
+          if (raw && Number.isFinite(raw.mid)) colAEl.style.width = clamp(raw.mid, MIN_A, MAX_A) + 'px';
+        } catch { /* ignore */ }
+      };
+      const saveCols = () => {
+        try {
+          localStorage.setItem('dsh-vinyl-widget:panelCols', JSON.stringify({
+            left: parseInt(leftCol.style.width, 10) || 300,
+            mid: parseInt(colAEl.style.width, 10) || 340,
+          }));
+        } catch { /* ignore */ }
+      };
+      loadCols();
+
+      let drag = null;
+      wrap.querySelectorAll('.vp-split').forEach((handle) => {
+        handle.addEventListener('pointerdown', (ev) => {
+          ev.preventDefault();
+          drag = {
+            side: handle.dataset.split,
+            startX: ev.clientX,
+            left: leftCol.getBoundingClientRect().width,
+            mid: colAEl.getBoundingClientRect().width,
+            handle,
+          };
+          handle.classList.add('drag');
+          handle.setPointerCapture?.(ev.pointerId);
+        });
+        const onMove = (ev) => {
+          if (!drag) return;
+          const dx = ev.clientX - drag.startX;
+          if (drag.side === 'left') {
+            leftCol.style.width = clamp(drag.left + dx, MIN_LEFT, MAX_LEFT) + 'px';
+          } else {
+            colAEl.style.width = clamp(drag.mid + dx, MIN_A, MAX_A) + 'px';
+          }
+        };
+        const onUp = () => {
+          if (!drag) return;
+          drag.handle.classList.remove('drag');
+          drag = null;
+          saveCols();
+        };
+        handle.addEventListener('pointermove', onMove);
+        handle.addEventListener('pointerup', onUp);
+        handle.addEventListener('pointercancel', onUp);
+      });
+
       const settingsHost = document.createElement('div');
       settingsHost.className = 'vw-set';
       const disposeSettings = mountSettings(settingsHost);
