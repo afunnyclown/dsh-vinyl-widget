@@ -2307,11 +2307,36 @@ window.__ModuleLoader__.load({
 
       const themeBtn = wrap.querySelector('[data-theme-toggle]');
       const THEME_KEY = 'dsh-vinyl-widget:panelTheme';
+      const paintHostChain = () => {
+        const color = panelTheme === 'dark' ? '#171512' : 'var(--dsw-alias-bg-layer-1, #fdfcf9)';
+        let node = root;
+        for (let i = 0; i < 4 && node; i += 1) {
+          node = node.parentElement;
+          if (!node) break;
+          if (!node.dataset.vpHostBg) {
+            node.dataset.vpHostBg = node.style.backgroundColor || ' ';
+          }
+          node.style.backgroundColor = color;
+        }
+      };
+      const restoreHostChain = () => {
+        let node = root;
+        for (let i = 0; i < 4 && node; i += 1) {
+          node = node.parentElement;
+          if (!node) break;
+          const saved = node.dataset.vpHostBg;
+          if (saved !== undefined) {
+            node.style.backgroundColor = saved === ' ' ? '' : saved;
+            delete node.dataset.vpHostBg;
+          }
+        }
+      };
       const applyTheme = (theme) => {
         const dark = theme === 'dark';
         wrap.classList.toggle('vp-dark', dark);
         if (themeBtn) themeBtn.textContent = dark ? '☀ 亮色' : '☾ 深色';
         try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch { /* ignore */ }
+        try { paintHostChain(); } catch { /* ignore */ }
       };
       let panelTheme = 'light';
       try { panelTheme = localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch { /* ignore */ }
@@ -2715,6 +2740,7 @@ window.__ModuleLoader__.load({
         try {
           if (fitObserver) fitObserver.disconnect();
           window.removeEventListener('resize', fitWrap);
+          restoreHostChain();
         } catch { /* ignore */ }
       };
     }
