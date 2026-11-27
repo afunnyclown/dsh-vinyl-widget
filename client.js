@@ -1881,18 +1881,17 @@ window.__ModuleLoader__.load({
       const style = document.createElement('style');
       style.id = 'vw-panel-css';
       style.textContent = `
-        .vp-wrap { max-width: 900px; padding: 24px 28px 40px; color: #e9e6df; }
-        .vp-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 18px; }
+        .vp-wrap { max-width: 780px; margin: 0 auto; padding: 26px 24px 70px; color: #e9e6df; }
+        .vp-head { display: flex; align-items: baseline; justify-content: center; gap: 12px; margin-bottom: 18px; }
         .vp-head h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: .02em; }
-        .vp-head span { font-size: 13px; color: #9a958c; }
-        .vp-body { display: flex; gap: 34px; align-items: flex-start; flex-wrap: wrap; }
-        .vp-stage { position: relative; width: 300px; height: 300px; flex: none; filter: drop-shadow(0 22px 40px rgba(0,0,0,.45)); }
-        .vp-disc {
-          position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
+        .vp-head span { font-size: 12px; color: #9a958c; }
+
+        .vp-stage { position: relative; width: 420px; height: 420px; margin: 0 auto;
+          filter: drop-shadow(0 26px 50px rgba(0,0,0,.5)); }
+        .vp-disc { position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
           background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.05), transparent 58%),
             radial-gradient(circle at 34% 26%, #2a2a2e 0%, #131315 34%, #0a0a0c 74%, #050506 100%);
-          box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 -10px 28px rgba(0,0,0,.75);
-        }
+          box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 -14px 38px rgba(0,0,0,.75); }
         .vp-disc.spin { animation: vpSpin var(--vp-spin, 2.4s) linear infinite; }
         @keyframes vpSpin { to { transform: rotate(360deg); } }
         .vp-grooves { position: absolute; inset: 3%; border-radius: 50%;
@@ -1903,30 +1902,43 @@ window.__ModuleLoader__.load({
           mix-blend-mode: screen; opacity: .85; }
         .vp-label { position: absolute; inset: 33%; border-radius: 50%; overflow: hidden;
           background: #1a1a1c center/cover no-repeat;
-          box-shadow: 0 0 0 3px rgba(255,255,255,.05), 0 2px 10px rgba(0,0,0,.55), inset 0 0 18px rgba(0,0,0,.35); }
+          box-shadow: 0 0 0 4px rgba(255,255,255,.05), 0 3px 14px rgba(0,0,0,.55), inset 0 0 20px rgba(0,0,0,.35); }
         .vp-label img { width: 100%; height: 100%; object-fit: cover; display: none; }
-        .vp-spindle { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%,-50%);
+        .vp-spindle { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%,-50%);
           border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f4f2ee, #a9a49b 60%, #6d6961); }
-        .vp-arm { position: absolute; right: -6%; top: 6%; width: 46%; height: 8px; transform-origin: 96% 50%;
-          transform: rotate(-24deg); border-radius: 6px;
-          background: linear-gradient(90deg, #cfcac2, #8f8a82); box-shadow: 0 4px 12px rgba(0,0,0,.4); }
-        .vp-arm::after { content: ''; position: absolute; left: -10px; top: -3px; width: 20px; height: 14px; border-radius: 4px; background: #b9b4ab; }
+        .vp-arm { position: absolute; right: -7%; top: 4%; width: 46%; height: 10px; transform-origin: 96% 50%;
+          transform: rotate(-24deg); border-radius: 8px; transition: transform .35s ease;
+          background: linear-gradient(90deg, #cfcac2, #8f8a82); box-shadow: 0 5px 14px rgba(0,0,0,.4); }
+        .vp-arm::after { content: ''; position: absolute; left: -12px; top: -4px; width: 24px; height: 18px; border-radius: 5px; background: #b9b4ab; }
         .vp-arm.lift { transform: rotate(-38deg); }
-        .vp-title { margin-top: 16px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vp-stage.no-arm .vp-arm { display: none; }
+        .vp-stage.has-disc .vp-grooves { display: none; }
+        .vp-stage.has-disc .vp-label { display: none; }
+        .vp-stage.has-disc.has-cover .vp-label { display: block; inset: 33%; }
+
+        .vp-style-silver .vp-disc { background: radial-gradient(circle at 34% 26%, #f7f7f8 0%, #cfd2d6 30%, #9ea3aa 68%, #7c8188 100%); }
+        .vp-style-silver .vp-grooves { opacity: .45; }
+        .vp-style-neon .vp-disc { background: radial-gradient(circle at 34% 26%, #123a44 0%, #0b2830 36%, #071a20 74%, #040f13 100%); box-shadow: inset 0 0 0 1px rgba(120,220,255,.35), inset 0 0 40px rgba(60,200,255,.25); }
+        .vp-style-neon .vp-grooves { opacity: .7; filter: drop-shadow(0 0 3px rgba(90,220,255,.8)); }
+        .vp-style-custom:not(.has-disc) .vp-disc { background: radial-gradient(circle at 50% 42%, #3b3b42, #1b1b1f 72%); }
+        .vp-style-custom:not(.has-disc) .vp-grooves { opacity: .18; }
+
+        .vp-meta { text-align: center; margin-top: 18px; }
+        .vp-title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .vp-artist { margin-top: 4px; font-size: 12px; color: #a8a29a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .vp-panel { flex: 1; min-width: 320px; display: flex; flex-direction: column; gap: 16px; }
-        .vp-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-        .vp-k { width: 56px; flex: none; font-size: 12px; color: #a8a29a; }
-        .vp-btn { height: 32px; padding: 0 14px; border-radius: 9px; border: 1px solid rgba(255,255,255,.14);
-          background: rgba(255,255,255,.06); color: #e9e6df; font-size: 13px; cursor: pointer; }
-        .vp-btn:hover { background: rgba(255,255,255,.12); }
+        .vp-controls { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+        .vp-btn { height: 34px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14);
+          background: rgba(255,255,255,.07); color: #e9e6df; font-size: 13px; cursor: pointer; }
+        .vp-btn:hover { background: rgba(255,255,255,.14); }
         .vp-btn.on { background: #d1582b; border-color: #d1582b; color: #fff; }
-        .vp-btn.icon { width: 38px; padding: 0; font-size: 14px; }
-        .vp-thumbs { display: flex; gap: 10px; overflow-x: auto; padding: 2px 0 6px; }
-        .vp-thumb { width: 56px; height: 56px; flex: none; border-radius: 10px; cursor: pointer; padding: 0;
-          border: 2px solid transparent; background: #2a2a2e center/cover no-repeat; }
-        .vp-thumb.on { border-color: #d1582b; }
-        .vp-hint { font-size: 12px; color: #8f8a82; }
+        .vp-btn.icon { width: 42px; padding: 0; font-size: 13px; }
+        .vp-sep { width: 1px; height: 22px; background: rgba(255,255,255,.12); margin: 0 4px; }
+
+        .vp-card { margin-top: 28px; background: #fdfcf9; color: #2a2724; border-radius: 18px;
+          padding: 6px 22px 20px; box-shadow: 0 14px 40px rgba(0,0,0,.28); }
+        .vp-card .vw-card { display: none; }
+        .vp-card-title { font-size: 13px; font-weight: 700; color: #3a5a86; padding: 16px 0 2px;
+          border-bottom: 1px solid rgba(0,0,0,.08); margin-bottom: 4px; }
       `;
       document.head.append(style);
     }
@@ -1945,168 +1957,121 @@ window.__ModuleLoader__.load({
 
     function panelSkip(dir) {
       const list = [...document.querySelectorAll('button, [role="button"]')];
-      const name = dir > 0 ? '下一首' : '上一首';
+      const label = dir > 0 ? '下一首' : '上一首';
       const btn = list.find((b) => {
-        const label = `${b.getAttribute('aria-label') || ''} ${b.getAttribute('title') || ''}`;
-        return label.includes(name);
+        const text = `${b.getAttribute('aria-label') || ''} ${b.getAttribute('title') || ''}`;
+        return text.includes(label);
       }) || document.querySelector(dir > 0 ? '.mpv3-next' : '.mpv3-prev');
       if (btn) btn.click();
     }
 
     function mountPanelPage(root) {
       ensurePanelCss();
+      ensureSettingsCss();
       root.innerHTML = '';
       const wrap = document.createElement('div');
       wrap.className = 'vp-wrap';
       wrap.innerHTML = `
-        <div class="vp-head"><h2>唱片</h2><span>与悬浮唱片实时同步</span></div>
-        <div class="vp-body">
-          <div>
-            <div class="vp-stage">
-              <div class="vp-disc"><div class="vp-grooves"></div><div class="vp-sheen"></div></div>
-              <div class="vp-label"><img alt="" /></div>
-              <div class="vp-spindle"></div>
-              <div class="vp-arm lift"></div>
-            </div>
-            <div class="vp-title">—</div>
-            <div class="vp-artist"></div>
-          </div>
-          <div class="vp-panel">
-            <div class="vp-row">
-              <span class="vp-k">播放</span>
-              <button class="vp-btn icon" data-act="prev" title="上一首">◀◀</button>
-              <button class="vp-btn" data-act="play">播放 / 暂停</button>
-              <button class="vp-btn icon" data-act="next" title="下一首">▶▶</button>
-            </div>
-            <div class="vp-row">
-              <span class="vp-k">转速</span>
-              <button class="vp-btn" data-speed="33">33⅓</button>
-              <button class="vp-btn" data-speed="45">45</button>
-              <button class="vp-btn" data-speed="78">78</button>
-            </div>
-            <div class="vp-row">
-              <span class="vp-k">样式</span>
-              <button class="vp-btn" data-style="vinyl">黑胶</button>
-              <button class="vp-btn" data-style="silver">银盘</button>
-              <button class="vp-btn" data-style="neon">霓虹</button>
-              <button class="vp-btn" data-style="custom">自定义</button>
-            </div>
-            <div class="vp-row"><span class="vp-k">封面</span><span class="vp-hint">点一张应用为唱片中心封面</span></div>
-            <div class="vp-thumbs"></div>
-            <div class="vp-row">
-              <span class="vp-k">设置</span>
-              <button class="vp-btn" data-act="settings">打开完整设置 →</button>
-            </div>
-          </div>
+        <div class="vp-head"><h2>唱片</h2><span>与悬浮唱片双向同步</span></div>
+        <div class="vp-stage">
+          <div class="vp-disc"><div class="vp-grooves"></div><div class="vp-sheen"></div></div>
+          <div class="vp-label"><img alt="" /></div>
+          <div class="vp-spindle"></div>
+          <div class="vp-arm lift"></div>
+        </div>
+        <div class="vp-meta">
+          <div class="vp-title">未在播放</div>
+          <div class="vp-artist"></div>
+        </div>
+        <div class="vp-controls">
+          <button class="vp-btn icon" data-act="prev" title="上一首">◀◀</button>
+          <button class="vp-btn" data-act="play">播放 / 暂停</button>
+          <button class="vp-btn icon" data-act="next" title="下一首">▶▶</button>
+          <span class="vp-sep"></span>
+          <button class="vp-btn" data-speed="33">33⅓</button>
+          <button class="vp-btn" data-speed="45">45</button>
+          <button class="vp-btn" data-speed="78">78</button>
+        </div>
+        <div class="vp-card">
+          <div class="vp-card-title">全部设置</div>
+          <div class="vw-set"></div>
         </div>`;
       root.append(wrap);
 
+      const stage = wrap.querySelector('.vp-stage');
       const disc = wrap.querySelector('.vp-disc');
       const labelImg = wrap.querySelector('.vp-label img');
       const arm = wrap.querySelector('.vp-arm');
       const titleEl = wrap.querySelector('.vp-title');
       const artistEl = wrap.querySelector('.vp-artist');
-      const thumbs = wrap.querySelector('.vp-thumbs');
 
-      const playing = () => {
-        const audio = panelAudio();
-        return Boolean(audio && !audio.paused);
-      };
-
-      const applySpeed = () => {
-        const speed = localStorage.getItem('dsh-vinyl-widget:speed') || '33';
-        disc.style.setProperty('--vp-spin', (SPEED_PRESETS[speed] || 2.4) + 's');
-        wrap.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', b.dataset.speed === speed));
-      };
-
-      const applyStyle = () => {
-        const style = localStorage.getItem('dsh-vinyl-widget:style') || 'vinyl';
-        wrap.querySelectorAll('[data-style]').forEach((b) => b.classList.toggle('on', b.dataset.style === style));
-      };
-
-      const applyCover = () => {
-        const cover = localStorage.getItem('dsh-vinyl-widget:label') || '';
-        labelImg.src = cover;
-        labelImg.style.display = cover ? 'block' : 'none';
-        wrap.querySelectorAll('.vp-thumb').forEach((b) => b.classList.toggle('on', b.dataset.src === cover));
+      const read = (key, fallback) => {
+        try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
       };
 
       const refresh = () => {
         const audio = panelAudio();
-        disc.classList.toggle('spin', Boolean(audio && !audio.paused));
-        arm.classList.toggle('lift', !(audio && !audio.paused));
+        const isPlaying = Boolean(audio && !audio.paused);
+        disc.classList.toggle('spin', isPlaying);
+        arm.classList.toggle('lift', !isPlaying);
+
+        const speed = read('dsh-vinyl-widget:speed', '33');
+        disc.style.setProperty('--vp-spin', (SPEED_PRESETS[speed] || 2.4) + 's');
+        wrap.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', b.dataset.speed === speed));
+
+        const styleName = read('dsh-vinyl-widget:style', 'vinyl');
+        stage.className = 'vp-stage style-' + styleName;
+        const discImg = read('dsh-vinyl-widget:disc', '');
+        const bg = discImg ? 'url("' + discImg + '")' : '';
+        if (disc.dataset.bg !== bg) {
+          disc.dataset.bg = bg;
+          disc.style.backgroundImage = bg;
+          disc.style.backgroundSize = 'cover';
+          disc.style.backgroundPosition = 'center';
+        }
+        stage.classList.toggle('has-disc', Boolean(discImg));
+        stage.classList.toggle('no-arm', read('dsh-vinyl-widget:arm', '1') === '0');
+
+        const cover = read('dsh-vinyl-widget:label', '');
+        if (cover && labelImg.dataset.src !== cover) {
+          labelImg.dataset.src = cover;
+          labelImg.src = cover;
+          labelImg.style.display = 'block';
+        } else if (!cover && labelImg.dataset.src) {
+          labelImg.dataset.src = '';
+          labelImg.removeAttribute('src');
+          labelImg.style.display = 'none';
+        }
+        stage.classList.toggle('has-cover', Boolean(cover));
+
         const meta = navigator.mediaSession && navigator.mediaSession.metadata;
         titleEl.textContent = (meta && meta.title) || '未在播放';
         artistEl.textContent = (meta && meta.artist) || '';
-        applySpeed();
-        applyStyle();
-        applyCover();
-      };
-
-      const loadCovers = async () => {
-        let items = [];
-        try {
-          const res = await fetch('/vinyl-widget/covers.json', { cache: 'no-store' });
-          const json = await res.json();
-          if (Array.isArray(json)) items = json.map((c) => ({ src: c.url, name: c.name }));
-        } catch { /* offline */ }
-        try {
-          for (const it of await coversData()) items.push({ src: it.data, name: '我的封面' });
-        } catch { /* ignore */ }
-        thumbs.innerHTML = '';
-        for (const item of items) {
-          const b = document.createElement('button');
-          b.className = 'vp-thumb';
-          b.title = item.name;
-          b.dataset.src = item.src;
-          b.style.backgroundImage = `url("${item.src}")`;
-          b.addEventListener('click', () => {
-            localStorage.setItem('dsh-vinyl-widget:label', item.src);
-            window.dispatchEvent(new CustomEvent('dsh-vinyl:config'));
-            applyCover();
-          });
-          thumbs.append(b);
-        }
-        applyCover();
       };
 
       wrap.addEventListener('click', (ev) => {
         const btn = ev.target.closest('button');
-        if (!btn) return;
+        if (!btn || !btn.dataset.act && !btn.dataset.speed) return;
         if (btn.dataset.act === 'play') { panelTogglePlay(); setTimeout(refresh, 80); return; }
         if (btn.dataset.act === 'prev') { panelSkip(-1); setTimeout(refresh, 400); return; }
         if (btn.dataset.act === 'next') { panelSkip(1); setTimeout(refresh, 400); return; }
-        if (btn.dataset.act === 'settings') {
-          const trigger = document.querySelector('[aria-keyshortcuts*=","]')
-            || [...document.querySelectorAll('button, [role="button"]')].find((b) => /设置|settings/i.test((b.getAttribute('aria-label') || '') + (b.getAttribute('title') || '')));
-          if (trigger) trigger.click();
-          setTimeout(() => {
-            const item = [...document.querySelectorAll('button, [role="button"], li, [role="tab"]')]
-              .find((n) => (n.textContent || '').trim() === '唱片');
-            if (item) item.click();
-          }, 450);
-          return;
-        }
         if (btn.dataset.speed) {
           localStorage.setItem('dsh-vinyl-widget:speed', btn.dataset.speed);
           window.dispatchEvent(new CustomEvent('dsh-vinyl:config'));
-          applySpeed();
-          return;
-        }
-        if (btn.dataset.style) {
-          localStorage.setItem('dsh-vinyl-widget:style', btn.dataset.style);
-          window.dispatchEvent(new CustomEvent('dsh-vinyl:config'));
-          applyStyle();
+          refresh();
         }
       });
 
+      const settingsHost = wrap.querySelector('.vw-set');
+      const disposeSettings = mountSettings(settingsHost);
+
       window.addEventListener('dsh-vinyl:config', refresh);
-      const timer = setInterval(refresh, 1000);
-      void loadCovers();
+      const timer = setInterval(refresh, 900);
       refresh();
       return () => {
         clearInterval(timer);
         window.removeEventListener('dsh-vinyl:config', refresh);
+        if (typeof disposeSettings === 'function') disposeSettings();
       };
     }
 
