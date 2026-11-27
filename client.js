@@ -2566,6 +2566,37 @@ window.__ModuleLoader__.load({
       if (s1) dropRow(s1, '碟面');
       if (s2) dropRow(s2, '封面图');
 
+      /* 封面库：与样式库同一种「标题 + 上传链接」形式 */
+      if (s2) {
+        const coverRow = [...s2.querySelectorAll('.vw-row')]
+          .find((r) => (r.querySelector('.vw-k')?.textContent || '').trim() === '专辑封面');
+        if (coverRow) {
+          const label = coverRow.querySelector('.vw-k');
+          if (label) {
+            label.textContent = '封面库';
+            label.style.width = 'auto';
+            label.style.flex = 'none';
+          }
+          coverRow.style.justifyContent = 'flex-start';
+          coverRow.style.gap = '10px';
+          const btns = [...coverRow.querySelectorAll('button')];
+          if (btns[0]) {
+            btns[0].textContent = '上传';
+            btns[0].classList.add('vw-btn-ghost');
+          }
+          if (btns[1]) {
+            btns[1].textContent = '默认';
+            btns[1].classList.add('vw-btn-ghost');
+            btns[1].style.marginLeft = 'auto';
+          }
+          const gal = s2.querySelector('.vw-gallery-wrap');
+          if (gal) {
+            const extra = [...gal.children].find((c) => c.classList && c.classList.contains('vw-k'));
+            if (extra) extra.remove();
+          }
+        }
+      }
+
       const renameButton = (which, from, to) => {
         const map = {
           '从本地上传': '上传',
