@@ -971,6 +971,10 @@ window.__ModuleLoader__.load({
       }
 
       function toggle() {
+        try {
+          const p = window.__dshMusicPlayer;
+          if (p && typeof p.toggle === 'function') { p.toggle(); setTimeout(paint, 60); return; }
+        } catch { /* fall through */ }
         const audio = findAudio();
         if (!audio) {
           tip.innerHTML = '<b>还没开始播放</b><span>先在音乐台里放一首</span>';
@@ -2062,7 +2066,13 @@ window.__ModuleLoader__.load({
       return list.find((audio) => /\/music\/stream/.test(audio.currentSrc || audio.src || '')) || list[0] || null;
     }
 
+    function vinylPlayer() {
+      try { return (typeof window !== 'undefined' && window.__dshMusicPlayer) || null; } catch { return null; }
+    }
+
     function panelTogglePlay() {
+      const p = vinylPlayer();
+      if (p && typeof p.toggle === 'function') { try { p.toggle(); return; } catch { /* fall through */ } }
       const audio = panelAudio();
       if (!audio) return;
       if (audio.paused) audio.play().catch(() => {});
@@ -2070,6 +2080,10 @@ window.__ModuleLoader__.load({
     }
 
     function panelSkip(dir) {
+      const p = vinylPlayer();
+      if (p && typeof p[dir > 0 ? 'next' : 'prev'] === 'function') {
+        try { p[dir > 0 ? 'next' : 'prev'](); return; } catch { /* fall through */ }
+      }
       const list = [...document.querySelectorAll('button, [role="button"]')];
       const label = dir > 0 ? '下一首' : '上一首';
       const btn = list.find((b) => {
@@ -2282,6 +2296,14 @@ window.__ModuleLoader__.load({
       };
 
       const switchTo = async (index) => {
+        const p = vinylPlayer();
+        try {
+          if (p && typeof p.getSnapshot === 'function' && typeof p.select === 'function') {
+            const snap = p.getSnapshot();
+            const queue = snap && Array.isArray(snap.queue) ? snap.queue : null;
+            if (queue && queue[index]) { p.select(queue, index); return; }
+          }
+        } catch { /* fall through to DOM */ }
         const target = queueTracks[index];
         if (!target) return;
         await ensureQueueOpen();
@@ -2313,6 +2335,7 @@ window.__ModuleLoader__.load({
           const queue = state && Array.isArray(state.queue) ? state.queue : [];
           const index = state && Number.isFinite(state.index) ? state.index : -1;
           queueTracks = queue;
+          void loadLyricFor(queue[index]);
           const sig = queue.map((t) => (t && (t.title || t.path || '')) + '|' + (t && t.artist ? t.artist : '')).join('~') + '#' + index;
           if (sig === queueSig) return;
           queueSig = sig;
@@ -2364,13 +2387,78 @@ window.__ModuleLoader__.load({
           requestAnimationFrame(() => lyricEl.classList.add('on'));
         }, 180);
       };
-      const readLyric = () => {
-        const node = document.querySelector('.mp-composer-lyrics');
-        const text = node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
-        setLyric(text);
+      const parseLrc = (raw) => {
+        const out = [];
+        if (typeof raw !== 'string' || !raw) return out;
+        for (const row of raw.split(/\r?\n/)) {
+          const m = row.match(/^((?:\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\])+)(.*)$/);
+          if (!m) continue;
+          const text = (m[2] || '').trim();
+          if (!text) continue;
+          const stamps = m[1].match(/\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g) || [];
+          for (const stamp of stamps) {
+            const parts = stamp.slice(1, -1).split(/[:.]/);
+            const seconds = Number(parts[0]) * 60 + Number(parts[1]) + Number('0.' + (parts[2] || '0'));
+            if (Number.isFinite(seconds)) out.push({ t: seconds, text });
+          }
+        }
+        out.sort((a, b) => a.t - b.t);
+        const merged = [];
+        for (const line of out) {
+          const last = merged[merged.length - 1];
+          if (last && Math.abs(last.t - line.t) < 0.05) last.text += ' · ' + line.text;
+          else merged.push({ t: line.t, text: line.text });
+        }
+        return merged;
       };
-      readLyric();
-      const lyricTimerId = setInterval(readLyric, 400);
+
+      const lyricState = { key: '', lines: [] };
+      const loadLyricFor = async (track) => {
+        const key = track ? (track.onlineId || track.path || '') : '';
+        if (key === lyricState.key) return;
+        lyricState.key = key;
+        lyricState.lines = [];
+        if (!track || !track.onlineId) { setLyric(''); return; }
+        try {
+          const res = await fetch('/music/lyrics/fetch?id=' + encodeURIComponent(track.onlineId), { cache: 'no-store' });
+          const json = await res.json();
+          const lrc = json && json.ok ? (json.lrc || '') : '';
+          lyricState.lines = parseLrc(lrc);
+          if (!lyricState.lines.length) setLyric('');
+        } catch {
+          lyricState.lines = [];
+          setLyric('');
+        }
+      };
+
+      const nowSeconds = () => {
+        const p = vinylPlayer();
+        try {
+          if (p && typeof p.getTime === 'function') {
+            const value = p.getTime();
+            const n = Number(value && typeof value === 'object' ? value.currentTime : value);
+            if (Number.isFinite(n)) return n;
+          }
+        } catch { /* ignore */ }
+        const audio = panelAudio();
+        return audio ? audio.currentTime || 0 : 0;
+      };
+
+      const lyricTick = () => {
+        if (!lyricState.lines.length) {
+          const node = document.querySelector('.mp-composer-lyrics');
+          setLyric(node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '');
+          return;
+        }
+        const now = nowSeconds();
+        let current = null;
+        for (const line of lyricState.lines) {
+          if (line.t <= now + 0.15) current = line;
+          else break;
+        }
+        setLyric(current ? current.text : '');
+      };
+      const lyricTimerId = setInterval(lyricTick, 250);
 
       const settingsHost = document.createElement('div');
       settingsHost.className = 'vw-set';
