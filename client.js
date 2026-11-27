@@ -30,6 +30,7 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       registerSettings(ctx);
+      registerPanel(ctx);
       void migrateLibs();
       const NS = 'dsh-vinyl-widget';
       if (document.getElementById(NS)) return;
@@ -42,6 +43,7 @@ window.__ModuleLoader__.load({
         on: NS + ':on',
         disc: NS + ':disc',
         arm: NS + ':arm',
+        speed: NS + ':speed',
         cap: NS + ':cap',
       };
 
@@ -95,7 +97,7 @@ window.__ModuleLoader__.load({
               inset 0 0 1px 1px rgba(255,255,255,.05),
               inset 0 -10px 28px rgba(0,0,0,.75),
               inset 0 10px 24px rgba(255,255,255,.045);
-            animation: spin 7s linear infinite; animation-play-state: paused;
+            animation: spin var(--spin, 2.4s) linear infinite; animation-play-state: paused;
             overflow: hidden;
           }
           .playing .disc { animation-play-state: running; }
@@ -494,6 +496,14 @@ window.__ModuleLoader__.load({
         }
       }
       applyDisc(discData);
+
+      const SPIN_SECONDS = { '33': 2.4, '45': 1.7, '78': 1.1 };
+      function applySpeed(next) {
+        const key = SPIN_SECONDS[next] ? String(next) : '33';
+        host.style.setProperty('--spin', (SPIN_SECONDS[key]) + 's');
+        write(K.speed, key);
+      }
+      applySpeed(read(K.speed, '33'));
 
       function applyArm(next) {
         wrap.classList.toggle('no-arm', next === false);
@@ -1011,6 +1021,7 @@ window.__ModuleLoader__.load({
           customLabel = read(K.label, '') || '';
           applyDisc(read(K.disc, '') || '');
           applyArm(read(K.arm, '1') !== '0');
+          applySpeed(read(K.speed, '33'));
           capOn = read(K.cap, '1') !== '0';
           layoutHost();
           if (!read(K.pos, '')) {
@@ -1039,6 +1050,7 @@ window.__ModuleLoader__.load({
       pos: 'dsh-vinyl-widget:pos',
       disc: 'dsh-vinyl-widget:disc',
       arm: 'dsh-vinyl-widget:arm',
+      speed: 'dsh-vinyl-widget:speed',
       cap: 'dsh-vinyl-widget:cap',
     };
     const cfgGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -1858,6 +1870,290 @@ window.__ModuleLoader__.load({
         };
         reader.readAsDataURL(fileObj);
       });
+    }
+
+    /* ── 侧边栏「唱片」页 ─────────────────────────────────────────── */
+
+    const SPEED_PRESETS = { '33': 2.4, '45': 1.7, '78': 1.1 };
+
+    function ensurePanelCss() {
+      if (document.getElementById('vw-panel-css')) return;
+      const style = document.createElement('style');
+      style.id = 'vw-panel-css';
+      style.textContent = `
+        .vp-wrap { max-width: 900px; padding: 24px 28px 40px; color: #e9e6df; }
+        .vp-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 18px; }
+        .vp-head h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: .02em; }
+        .vp-head span { font-size: 13px; color: #9a958c; }
+        .vp-body { display: flex; gap: 34px; align-items: flex-start; flex-wrap: wrap; }
+        .vp-stage { position: relative; width: 300px; height: 300px; flex: none; filter: drop-shadow(0 22px 40px rgba(0,0,0,.45)); }
+        .vp-disc {
+          position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
+          background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.05), transparent 58%),
+            radial-gradient(circle at 34% 26%, #2a2a2e 0%, #131315 34%, #0a0a0c 74%, #050506 100%);
+          box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 -10px 28px rgba(0,0,0,.75);
+        }
+        .vp-disc.spin { animation: vpSpin var(--vp-spin, 2.4s) linear infinite; }
+        @keyframes vpSpin { to { transform: rotate(360deg); } }
+        .vp-grooves { position: absolute; inset: 3%; border-radius: 50%;
+          background: repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.055) 0 1px, rgba(0,0,0,.16) 1px 2px, transparent 2px 4px);
+          mask-image: radial-gradient(circle at 50% 50%, transparent 0 30%, #000 34%, #000 100%); opacity: .9; }
+        .vp-sheen { position: absolute; inset: 0; border-radius: 50%;
+          background: conic-gradient(from 205deg, rgba(255,255,255,.22) 0deg, rgba(255,255,255,0) 26deg, rgba(255,255,255,0) 150deg, rgba(255,255,255,.14) 186deg, rgba(255,255,255,0) 214deg, rgba(255,255,255,0) 330deg, rgba(255,255,255,.10) 352deg, rgba(255,255,255,.22) 360deg);
+          mix-blend-mode: screen; opacity: .85; }
+        .vp-label { position: absolute; inset: 33%; border-radius: 50%; overflow: hidden;
+          background: #1a1a1c center/cover no-repeat;
+          box-shadow: 0 0 0 3px rgba(255,255,255,.05), 0 2px 10px rgba(0,0,0,.55), inset 0 0 18px rgba(0,0,0,.35); }
+        .vp-label img { width: 100%; height: 100%; object-fit: cover; display: none; }
+        .vp-spindle { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%,-50%);
+          border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f4f2ee, #a9a49b 60%, #6d6961); }
+        .vp-arm { position: absolute; right: -6%; top: 6%; width: 46%; height: 8px; transform-origin: 96% 50%;
+          transform: rotate(-24deg); border-radius: 6px;
+          background: linear-gradient(90deg, #cfcac2, #8f8a82); box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+        .vp-arm::after { content: ''; position: absolute; left: -10px; top: -3px; width: 20px; height: 14px; border-radius: 4px; background: #b9b4ab; }
+        .vp-arm.lift { transform: rotate(-38deg); }
+        .vp-title { margin-top: 16px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vp-artist { margin-top: 4px; font-size: 12px; color: #a8a29a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vp-panel { flex: 1; min-width: 320px; display: flex; flex-direction: column; gap: 16px; }
+        .vp-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .vp-k { width: 56px; flex: none; font-size: 12px; color: #a8a29a; }
+        .vp-btn { height: 32px; padding: 0 14px; border-radius: 9px; border: 1px solid rgba(255,255,255,.14);
+          background: rgba(255,255,255,.06); color: #e9e6df; font-size: 13px; cursor: pointer; }
+        .vp-btn:hover { background: rgba(255,255,255,.12); }
+        .vp-btn.on { background: #d1582b; border-color: #d1582b; color: #fff; }
+        .vp-btn.icon { width: 38px; padding: 0; font-size: 14px; }
+        .vp-thumbs { display: flex; gap: 10px; overflow-x: auto; padding: 2px 0 6px; }
+        .vp-thumb { width: 56px; height: 56px; flex: none; border-radius: 10px; cursor: pointer; padding: 0;
+          border: 2px solid transparent; background: #2a2a2e center/cover no-repeat; }
+        .vp-thumb.on { border-color: #d1582b; }
+        .vp-hint { font-size: 12px; color: #8f8a82; }
+      `;
+      document.head.append(style);
+    }
+
+    function panelAudio() {
+      const list = [...document.querySelectorAll('audio')];
+      return list.find((audio) => /\/music\/stream/.test(audio.currentSrc || audio.src || '')) || list[0] || null;
+    }
+
+    function panelTogglePlay() {
+      const audio = panelAudio();
+      if (!audio) return;
+      if (audio.paused) audio.play().catch(() => {});
+      else audio.pause();
+    }
+
+    function panelSkip(dir) {
+      const list = [...document.querySelectorAll('button, [role="button"]')];
+      const name = dir > 0 ? '下一首' : '上一首';
+      const btn = list.find((b) => {
+        const label = `${b.getAttribute('aria-label') || ''} ${b.getAttribute('title') || ''}`;
+        return label.includes(name);
+      }) || document.querySelector(dir > 0 ? '.mpv3-next' : '.mpv3-prev');
+      if (btn) btn.click();
+    }
+
+    function mountPanelPage(root) {
+      ensurePanelCss();
+      root.innerHTML = '';
+      const wrap = document.createElement('div');
+      wrap.className = 'vp-wrap';
+      wrap.innerHTML = `
+        <div class="vp-head"><h2>唱片</h2><span>与悬浮唱片实时同步</span></div>
+        <div class="vp-body">
+          <div>
+            <div class="vp-stage">
+              <div class="vp-disc"><div class="vp-grooves"></div><div class="vp-sheen"></div></div>
+              <div class="vp-label"><img alt="" /></div>
+              <div class="vp-spindle"></div>
+              <div class="vp-arm lift"></div>
+            </div>
+            <div class="vp-title">—</div>
+            <div class="vp-artist"></div>
+          </div>
+          <div class="vp-panel">
+            <div class="vp-row">
+              <span class="vp-k">播放</span>
+              <button class="vp-btn icon" data-act="prev" title="上一首">◀◀</button>
+              <button class="vp-btn" data-act="play">播放 / 暂停</button>
+              <button class="vp-btn icon" data-act="next" title="下一首">▶▶</button>
+            </div>
+            <div class="vp-row">
+              <span class="vp-k">转速</span>
+              <button class="vp-btn" data-speed="33">33⅓</button>
+              <button class="vp-btn" data-speed="45">45</button>
+              <button class="vp-btn" data-speed="78">78</button>
+            </div>
+            <div class="vp-row">
+              <span class="vp-k">样式</span>
+              <button class="vp-btn" data-style="vinyl">黑胶</button>
+              <button class="vp-btn" data-style="silver">银盘</button>
+              <button class="vp-btn" data-style="neon">霓虹</button>
+              <button class="vp-btn" data-style="custom">自定义</button>
+            </div>
+            <div class="vp-row"><span class="vp-k">封面</span><span class="vp-hint">点一张应用为唱片中心封面</span></div>
+            <div class="vp-thumbs"></div>
+            <div class="vp-row">
+              <span class="vp-k">设置</span>
+              <button class="vp-btn" data-act="settings">打开完整设置 →</button>
+            </div>
+          </div>
+        </div>`;
+      root.append(wrap);
+
+      const disc = wrap.querySelector('.vp-disc');
+      const labelImg = wrap.querySelector('.vp-label img');
+      const arm = wrap.querySelector('.vp-arm');
+      const titleEl = wrap.querySelector('.vp-title');
+      const artistEl = wrap.querySelector('.vp-artist');
+      const thumbs = wrap.querySelector('.vp-thumbs');
+
+      const playing = () => {
+        const audio = panelAudio();
+        return Boolean(audio && !audio.paused);
+      };
+
+      const applySpeed = () => {
+        const speed = localStorage.getItem('dsh-vinyl-widget:speed') || '33';
+        disc.style.setProperty('--vp-spin', (SPEED_PRESETS[speed] || 2.4) + 's');
+        wrap.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', b.dataset.speed === speed));
+      };
+
+      const applyStyle = () => {
+        const style = localStorage.getItem('dsh-vinyl-widget:style') || 'vinyl';
+        wrap.querySelectorAll('[data-style]').forEach((b) => b.classList.toggle('on', b.dataset.style === style));
+      };
+
+      const applyCover = () => {
+        const cover = localStorage.getItem('dsh-vinyl-widget:label') || '';
+        labelImg.src = cover;
+        labelImg.style.display = cover ? 'block' : 'none';
+        wrap.querySelectorAll('.vp-thumb').forEach((b) => b.classList.toggle('on', b.dataset.src === cover));
+      };
+
+      const refresh = () => {
+        const audio = panelAudio();
+        disc.classList.toggle('spin', Boolean(audio && !audio.paused));
+        arm.classList.toggle('lift', !(audio && !audio.paused));
+        const meta = navigator.mediaSession && navigator.mediaSession.metadata;
+        titleEl.textContent = (meta && meta.title) || '未在播放';
+        artistEl.textContent = (meta && meta.artist) || '';
+        applySpeed();
+        applyStyle();
+        applyCover();
+      };
+
+      const loadCovers = async () => {
+        let items = [];
+        try {
+          const res = await fetch('/vinyl-widget/covers.json', { cache: 'no-store' });
+          const json = await res.json();
+          if (Array.isArray(json)) items = json.map((c) => ({ src: c.url, name: c.name }));
+        } catch { /* offline */ }
+        try {
+          for (const it of await coversData()) items.push({ src: it.data, name: '我的封面' });
+        } catch { /* ignore */ }
+        thumbs.innerHTML = '';
+        for (const item of items) {
+          const b = document.createElement('button');
+          b.className = 'vp-thumb';
+          b.title = item.name;
+          b.dataset.src = item.src;
+          b.style.backgroundImage = `url("${item.src}")`;
+          b.addEventListener('click', () => {
+            localStorage.setItem('dsh-vinyl-widget:label', item.src);
+            window.dispatchEvent(new CustomEvent('dsh-vinyl:config'));
+            applyCover();
+          });
+          thumbs.append(b);
+        }
+        applyCover();
+      };
+
+      wrap.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('button');
+        if (!btn) return;
+        if (btn.dataset.act === 'play') { panelTogglePlay(); setTimeout(refresh, 80); return; }
+        if (btn.dataset.act === 'prev') { panelSkip(-1); setTimeout(refresh, 400); return; }
+        if (btn.dataset.act === 'next') { panelSkip(1); setTimeout(refresh, 400); return; }
+        if (btn.dataset.act === 'settings') {
+          const trigger = document.querySelector('[aria-keyshortcuts*=","]')
+            || [...document.querySelectorAll('button, [role="button"]')].find((b) => /设置|settings/i.test((b.getAttribute('aria-label') || '') + (b.getAttribute('title') || '')));
+          if (trigger) trigger.click();
+          setTimeout(() => {
+            const item = [...document.querySelectorAll('button, [role="button"], li, [role="tab"]')]
+              .find((n) => (n.textContent || '').trim() === '唱片');
+            if (item) item.click();
+          }, 450);
+          return;
+        }
+        if (btn.dataset.speed) {
+          localStorage.setItem('dsh-vinyl-widget:speed', btn.dataset.speed);
+          window.dispatchEvent(new CustomEvent('dsh-vinyl:config'));
+          applySpeed();
+          return;
+        }
+        if (btn.dataset.style) {
+          localStorage.setItem('dsh-vinyl-widget:style', btn.dataset.style);
+          window.dispatchEvent(new CustomEvent('dsh-vinyl:config'));
+          applyStyle();
+        }
+      });
+
+      window.addEventListener('dsh-vinyl:config', refresh);
+      const timer = setInterval(refresh, 1000);
+      void loadCovers();
+      refresh();
+      return () => {
+        clearInterval(timer);
+        window.removeEventListener('dsh-vinyl:config', refresh);
+      };
+    }
+
+    function VinylPage() {
+      const ref = React.useRef(null);
+      React.useEffect(() => {
+        if (!ref.current) return undefined;
+        return mountPanelPage(ref.current);
+      }, []);
+      return React.createElement('div', { ref });
+    }
+
+    function VinylIcon() {
+      return React.createElement('svg', {
+        width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7,
+      }, [
+        React.createElement('circle', { key: 'o', cx: 12, cy: 12, r: 9 }),
+        React.createElement('circle', { key: 'i', cx: 12, cy: 12, r: 2.6 }),
+      ]);
+    }
+
+    function registerPanel(ctx) {
+      let done = false;
+      let tries = 0;
+      const attempt = () => {
+        if (done) return;
+        try {
+          const slots = ctx && typeof ctx.get === 'function' ? ctx.get('slots') : undefined;
+          if (!slots || typeof slots.inject !== 'function' || typeof slots.register !== 'function') {
+            if (tries++ < 20) setTimeout(attempt, 500);
+            return;
+          }
+          slots.inject('sidebar.panellist', () => slots.register(
+            { name: 'sidebar.panellist', id: 'vinyl', order: 30, label: () => '唱片' },
+            VinylIcon,
+          ));
+          slots.inject('main', () => slots.register(
+            { name: 'main', key: 'vinyl' },
+            () => React.createElement(VinylPage),
+          ));
+          done = true;
+        } catch {
+          if (tries++ < 20) setTimeout(attempt, 500);
+        }
+      };
+      attempt();
     }
 
     function SettingsSection() {
