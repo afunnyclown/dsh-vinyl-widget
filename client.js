@@ -925,6 +925,83 @@ window.__ModuleLoader__.load({
       setInterval(bindLyricNode, 500);
       bindLyricNode();
 
+      const wLyric = { key: '', lines: [], pending: false };
+      const wParseLrc = (raw) => {
+        const out = [];
+        if (typeof raw !== 'string' || !raw) return out;
+        for (const row of raw.split(/\r?\n/)) {
+          const m = row.match(/^((?:\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\])+)(.*)$/);
+          if (!m) continue;
+          const text = (m[2] || '').trim();
+          if (!text) continue;
+          const stamps = m[1].match(/\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g) || [];
+          for (const stamp of stamps) {
+            const parts = stamp.slice(1, -1).split(/[:.]/);
+            const seconds = Number(parts[0]) * 60 + Number(parts[1]) + Number('0.' + (parts[2] || '0'));
+            if (Number.isFinite(seconds)) out.push({ t: seconds, text });
+          }
+        }
+        out.sort((a, b) => a.t - b.t);
+        const merged = [];
+        for (const line of out) {
+          const last = merged[merged.length - 1];
+          if (last && Math.abs(last.t - line.t) < 0.05) last.text += ' · ' + line.text;
+          else merged.push({ t: line.t, text: line.text });
+        }
+        return merged;
+      };
+
+      const wCurrentTrack = () => {
+        try {
+          const p = window.__dshMusicPlayer;
+          if (p && typeof p.getSnapshot === 'function') {
+            const snap = p.getSnapshot();
+            if (snap && Array.isArray(snap.queue) && snap.index >= 0) return snap.queue[snap.index] || null;
+          }
+        } catch { /* ignore */ }
+        return null;
+      };
+
+      const wEnsureLyrics = (track) => {
+        const key = track ? (track.onlineId || track.path || '') : '';
+        if (key === wLyric.key) return;
+        wLyric.key = key;
+        wLyric.lines = [];
+        if (!track || !track.onlineId || wLyric.pending) return;
+        wLyric.pending = true;
+        fetch('/music/lyrics/fetch?id=' + encodeURIComponent(track.onlineId), { cache: 'no-store' })
+          .then((res) => res.json())
+          .then((json) => { wLyric.lines = wParseLrc(json && json.ok ? (json.lrc || '') : ''); })
+          .catch(() => { wLyric.lines = []; })
+          .finally(() => { wLyric.pending = false; });
+      };
+
+      const wNow = () => {
+        try {
+          const p = window.__dshMusicPlayer;
+          if (p && typeof p.getTime === 'function') {
+            const value = p.getTime();
+            const n = Number(value && typeof value === 'object' ? value.currentTime : value);
+            if (Number.isFinite(n)) return n;
+          }
+        } catch { /* ignore */ }
+        const audio = findAudio();
+        return audio ? audio.currentTime || 0 : 0;
+      };
+
+      const wLyricLine = () => {
+        const track = wCurrentTrack();
+        if (track) wEnsureLyrics(track);
+        if (!wLyric.lines.length) return '';
+        const now = wNow();
+        let current = null;
+        for (const line of wLyric.lines) {
+          if (line.t <= now + 0.15) current = line;
+          else break;
+        }
+        return current ? current.text : '';
+      };
+
       function paint() {
         const audio = findAudio();
         const playing = audio ? !audio.paused : false;
@@ -939,7 +1016,7 @@ window.__ModuleLoader__.load({
         const capL = shadow.querySelector('.cap-l');
         if (capT && capL) {
           const title = m && m.title ? m.title : '';
-          const lyric = capOn ? (currentLyricText() || lastLyric) : '';
+          const lyric = capOn ? (wLyricLine() || currentLyricText() || lastLyric) : '';
           const show = enabled && capOn && (title !== '' || lyric !== '');
           capT.textContent = title || '未在播放';
           capL.textContent = lyric;
