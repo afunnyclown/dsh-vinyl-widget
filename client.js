@@ -1960,16 +1960,29 @@ window.__ModuleLoader__.load({
           font-size: 22px; font-weight: 700; font-style: italic; letter-spacing: .02em;
         }
 
-        .vp-grid { flex: 1 1 auto; min-height: 0; display: grid; gap: 18px; grid-template-columns: 310px minmax(0, 1fr) 300px; }
-        .vp-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+        .vp-grid { flex: 1 1 auto; min-height: 0; display: flex; gap: 0; align-items: stretch; }
+        .vp-col {
+          min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden;
+          background: var(--dsw-alias-bg-layer-2, #f7f4ee);
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08));
+          border-radius: 14px; padding: 12px 14px;
+        }
+        .vp-col-left { flex: 0 0 auto; width: 360px; }
+        .vp-col-mid { flex: 1 1 0; }
+        .vp-col-side { flex: 0 0 auto; width: 310px; }
+        .vp-splitter {
+          flex: none; width: 10px; cursor: col-resize; position: relative; align-self: stretch;
+        }
+        .vp-splitter::after {
+          content: ''; position: absolute; left: 4px; top: 10%; bottom: 10%; width: 2px; border-radius: 2px;
+          background: var(--dsw-alias-border-l2, rgba(0,0,0,.10)); transition: background .15s;
+        }
+        .vp-splitter:hover::after, .vp-splitter.drag::after { background: #d1582b; }
 
         /* left player card */
         .vp-player {
           flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center;
-          border-radius: 16px; padding: 14px 16px 10px;
-          background: var(--dsw-alias-bg-layer-2, #f7f4ee);
-          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08));
-          position: relative; overflow: hidden;
+          padding: 0; background: transparent; border: 0; position: relative; overflow: hidden;
         }
         .vp-eyebrow {
           align-self: flex-start; display: flex; align-items: center; gap: 6px;
@@ -2133,7 +2146,7 @@ window.__ModuleLoader__.load({
 
         /* lyrics */
         .vp-lyric {
-          flex: none; min-height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          flex: none; min-height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center;
           gap: 4px; padding: 6px 8px 10px; position: relative; overflow: hidden;
         }
         .vp-lyric::before {
@@ -2142,7 +2155,7 @@ window.__ModuleLoader__.load({
         }
         .vp-lyric-main {
           font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-style: italic;
-          font-size: 24px; line-height: 1.25; text-align: center; max-width: 92%;
+          font-size: 27px; line-height: 1.25; text-align: center; max-width: 92%;
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
           opacity: 0; transform: translateY(14px); transition: opacity .4s ease, transform .4s ease;
         }
@@ -2234,7 +2247,7 @@ window.__ModuleLoader__.load({
           <button class="vp-theme-btn" data-theme-toggle title="切换深色 / 浅色">☾ 深色</button>
         </div>
         <div class="vp-grid">
-          <div class="vp-col">
+          <div class="vp-col vp-col-left">
             <div class="vp-player">
               <div class="vp-eyebrow">Now Playing</div>
               <div class="vp-stage">
@@ -2260,7 +2273,9 @@ window.__ModuleLoader__.load({
               </div>
             </div>
           </div>
+          <div class="vp-splitter" data-split="left" title="拖动调整宽度"></div>
           <div class="vp-col vp-mid"></div>
+          <div class="vp-splitter" data-split="mid" title="拖动调整宽度"></div>
           <div class="vp-col vp-side">
             <div class="vp-side-section vp-side-rows"></div>
             <div class="vp-preview-card">
@@ -2309,6 +2324,59 @@ window.__ModuleLoader__.load({
         }
         window.addEventListener('resize', fitWrap);
       } catch { /* ignore */ }
+
+      const leftCol = wrap.querySelector('.vp-col-left');
+      const sideCol = wrap.querySelector('.vp-col-side');
+      const COLS_KEY = 'dsh-vinyl-widget:panelColsV5';
+      const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const applyCols = (left, side) => {
+        if (Number.isFinite(left)) leftCol.style.width = clampNum(left, 280, 520) + 'px';
+        if (Number.isFinite(side)) sideCol.style.width = clampNum(side, 260, 460) + 'px';
+      };
+      try {
+        const saved = JSON.parse(localStorage.getItem(COLS_KEY) || 'null');
+        if (saved) applyCols(saved.left, saved.side);
+      } catch { /* ignore */ }
+      const saveCols = () => {
+        try {
+          localStorage.setItem(COLS_KEY, JSON.stringify({
+            left: parseInt(leftCol.style.width, 10) || 360,
+            side: parseInt(sideCol.style.width, 10) || 310,
+          }));
+        } catch { /* ignore */ }
+      };
+      let colDrag = null;
+      wrap.querySelectorAll('.vp-splitter').forEach((handle) => {
+        handle.addEventListener('pointerdown', (ev) => {
+          ev.preventDefault();
+          colDrag = {
+            which: handle.dataset.split,
+            startX: ev.clientX,
+            left: leftCol.getBoundingClientRect().width,
+            side: sideCol.getBoundingClientRect().width,
+            handle,
+          };
+          handle.classList.add('drag');
+          try { handle.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
+        });
+        handle.addEventListener('pointermove', (ev) => {
+          if (!colDrag) return;
+          const dx = ev.clientX - colDrag.startX;
+          if (colDrag.which === 'left') {
+            leftCol.style.width = clampNum(colDrag.left + dx, 280, 520) + 'px';
+          } else {
+            sideCol.style.width = clampNum(colDrag.side - dx, 260, 460) + 'px';
+          }
+        });
+        const endDrag = () => {
+          if (!colDrag) return;
+          colDrag.handle.classList.remove('drag');
+          colDrag = null;
+          saveCols();
+        };
+        handle.addEventListener('pointerup', endDrag);
+        handle.addEventListener('pointercancel', endDrag);
+      });
 
       const themeBtn = wrap.querySelector('[data-theme-toggle]');
       const THEME_KEY = 'dsh-vinyl-widget:panelTheme';
