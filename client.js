@@ -1967,9 +1967,9 @@ window.__ModuleLoader__.load({
           border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08));
           border-radius: 14px; padding: 12px 14px;
         }
-        .vp-col-left { flex: 0 0 auto; width: 360px; }
-        .vp-col-mid { flex: 1 1 0; }
-        .vp-col-side { flex: 0 0 auto; width: 310px; }
+        .vp-col-left { flex: 0 0 auto; width: 460px; }
+        .vp-col-mid { flex: 1 1 0; min-width: 340px; }
+        .vp-col-side { flex: 0 0 auto; width: 300px; }
         .vp-splitter {
           flex: none; width: 10px; cursor: col-resize; position: relative; align-self: stretch;
         }
@@ -1990,7 +1990,7 @@ window.__ModuleLoader__.load({
           font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; opacity: .62;
         }
         .vp-eyebrow::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #d1582b; }
-        .vp-stage { position: relative; width: 100%; max-width: 232px; aspect-ratio: 1/1; margin: 6px auto 0; flex: none; }
+        .vp-stage { position: relative; width: 100%; max-width: 300px; aspect-ratio: 1/1; margin: 2px auto 0; flex: none; }
         .vp-disc {
           position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
           background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.05), transparent 58%),
@@ -2055,7 +2055,7 @@ window.__ModuleLoader__.load({
         }
         .vp-play.playing { background: #d1582b; color: #fff; }
 
-        .vp-speed { width: 100%; padding: 2px 2px 6px; }
+        .vp-speed { width: 100%; padding: 0 2px 0; }
         .vp-speed-head { display: flex; align-items: baseline; justify-content: space-between; font-size: 11px; opacity: .7; }
         .vp-speed-head b { font-family: Georgia, serif; font-style: italic; font-size: 12.5px; }
         .vp-speed input[type="range"] {
@@ -2327,10 +2327,10 @@ window.__ModuleLoader__.load({
 
       const leftCol = wrap.querySelector('.vp-col-left');
       const sideCol = wrap.querySelector('.vp-col-side');
-      const COLS_KEY = 'dsh-vinyl-widget:panelColsV5';
+      const COLS_KEY = 'dsh-vinyl-widget:panelColsV6';
       const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
       const applyCols = (left, side) => {
-        if (Number.isFinite(left)) leftCol.style.width = clampNum(left, 280, 520) + 'px';
+        if (Number.isFinite(left)) leftCol.style.width = clampNum(left, 300, 620) + 'px';
         if (Number.isFinite(side)) sideCol.style.width = clampNum(side, 260, 460) + 'px';
       };
       try {
@@ -2340,8 +2340,8 @@ window.__ModuleLoader__.load({
       const saveCols = () => {
         try {
           localStorage.setItem(COLS_KEY, JSON.stringify({
-            left: parseInt(leftCol.style.width, 10) || 360,
-            side: parseInt(sideCol.style.width, 10) || 310,
+            left: parseInt(leftCol.style.width, 10) || 460,
+            side: parseInt(sideCol.style.width, 10) || 300,
           }));
         } catch { /* ignore */ }
       };
@@ -2363,7 +2363,7 @@ window.__ModuleLoader__.load({
           if (!colDrag) return;
           const dx = ev.clientX - colDrag.startX;
           if (colDrag.which === 'left') {
-            leftCol.style.width = clampNum(colDrag.left + dx, 280, 520) + 'px';
+            leftCol.style.width = clampNum(colDrag.left + dx, 300, 620) + 'px';
           } else {
             sideCol.style.width = clampNum(colDrag.side - dx, 260, 460) + 'px';
           }
