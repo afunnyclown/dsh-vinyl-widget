@@ -1903,6 +1903,41 @@ window.__ModuleLoader__.load({
           font-size: 13px; display: flex; flex-direction: column; gap: 8px;
         }
         .vp-wrap * { box-sizing: border-box; }
+        .vp-wrap.vp-dark {
+          --dsw-alias-bg-layer-1: #171512;
+          --dsw-alias-bg-layer-2: #1f1c18;
+          --dsw-alias-bg-layer-3: #26221d;
+          --dsw-alias-text-1: #f1ece2;
+          --dsw-alias-text-2: #cfc7b9;
+          --dsw-alias-text-3: #9b9284;
+          --dsw-alias-label-primary: #f1ece2;
+          --dsw-alias-label-secondary: #cfc7b9;
+          --dsw-alias-label-tertiary: #9b9284;
+          --dsw-alias-label-quaternary: #857c70;
+          --dsw-alias-border-l1: rgba(255,255,255,.16);
+          --dsw-alias-border-l2: rgba(255,255,255,.10);
+          --dsw-alias-border-l3: rgba(255,255,255,.22);
+          --dsw-alias-interactive-bg-hover: rgba(255,255,255,.06);
+          color: #f1ece2;
+          background: #171512;
+        }
+        .vp-wrap.vp-dark .vp-player { background: #1e1b17; border-color: rgba(255,255,255,.10); }
+        .vp-wrap.vp-dark .vp-preview-card { background: #1e1b17; border-color: rgba(255,255,255,.12); }
+        .vp-wrap.vp-dark .vp-play { background: #f1ece2; color: #171512; }
+        .vp-wrap.vp-dark .vp-play.playing { background: #d1582b; color: #fff; }
+        .vp-wrap.vp-dark .vp-pill { border-color: rgba(255,255,255,.22); }
+        .vp-wrap.vp-dark .vp-qnav button { border-color: rgba(255,255,255,.22); }
+        .vp-wrap.vp-dark .vp-theme-btn { border-color: rgba(255,255,255,.22); }
+        .vp-wrap.vp-dark .vp-qcard:hover { background: rgba(255,255,255,.05); }
+        .vp-wrap.vp-dark .vw-btn { background: transparent; border-color: rgba(255,255,255,.18); color: #f1ece2; }
+        .vp-wrap.vp-dark .vw-btn-ghost { border-color: transparent; }
+        .vp-wrap.vp-dark .vw-dir { background: #141210; color: #f1ece2; border-color: rgba(255,255,255,.14); }
+        .vp-wrap.vp-dark .vw-thumb, .vp-wrap.vp-dark .vw-lib-item { box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+        .vp-wrap.vp-dark .vw-qhead-title, .vp-wrap.vp-dark .vp-sec-title { color: #f1ece2; }
+        .vp-wrap.vp-dark .vw-k { color: #cfc7b9; }
+        .vp-wrap.vp-dark .vw-val { color: #f1ece2; border-color: rgba(255,255,255,.22); background: transparent; }
+        .vp-wrap.vp-dark .vw-gallery-empty { color: #9b9284; }
+        .vp-wrap.vp-dark .vw-thumb { border-color: transparent; }
 
         /* header */
         .vp-head { display: flex; align-items: center; gap: 10px; flex: none; height: 44px; }
@@ -1912,6 +1947,14 @@ window.__ModuleLoader__.load({
           display: grid; place-items: center;
         }
         .vp-logo i { width: 12px; height: 12px; border-radius: 50%; background: #d1582b; display: block; box-shadow: 0 0 0 3px color-mix(in srgb, #d1582b 22%, transparent); }
+        .vp-head-grow { flex: 1 1 auto; }
+        .vp-theme-btn {
+          display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px;
+          border-radius: 999px; cursor: pointer; font-size: 12px; color: inherit;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.16));
+          background: transparent;
+        }
+        .vp-theme-btn:hover { border-color: #d1582b; }
         .vp-title-main {
           margin: 0; font-family: Georgia, "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
           font-size: 22px; font-weight: 700; font-style: italic; letter-spacing: .02em;
@@ -2187,6 +2230,8 @@ window.__ModuleLoader__.load({
         <div class="vp-head">
           <span class="vp-logo"><i></i></span>
           <h2 class="vp-title-main">唱片</h2>
+          <span class="vp-head-grow"></span>
+          <button class="vp-theme-btn" data-theme-toggle title="切换深色 / 浅色">☾ 深色</button>
         </div>
         <div class="vp-grid">
           <div class="vp-col">
@@ -2241,6 +2286,24 @@ window.__ModuleLoader__.load({
           </div>
         </div>`;
       root.append(wrap);
+
+      const themeBtn = wrap.querySelector('[data-theme-toggle]');
+      const THEME_KEY = 'dsh-vinyl-widget:panelTheme';
+      const applyTheme = (theme) => {
+        const dark = theme === 'dark';
+        wrap.classList.toggle('vp-dark', dark);
+        if (themeBtn) themeBtn.textContent = dark ? '☀ 亮色' : '☾ 深色';
+        try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch { /* ignore */ }
+      };
+      let panelTheme = 'light';
+      try { panelTheme = localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch { /* ignore */ }
+      applyTheme(panelTheme);
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          panelTheme = panelTheme === 'dark' ? 'light' : 'dark';
+          applyTheme(panelTheme);
+        });
+      }
 
       const stage = wrap.querySelector('.vp-stage');
       const disc = wrap.querySelector('.vp-disc');
@@ -2325,6 +2388,14 @@ window.__ModuleLoader__.load({
         rows.forEach((row) => { renameRow(row, '窗口位置'); sideSec.body.append(row); });
       }
       sideRows.append(sideSec.box);
+
+      const dropRow = (root, label) => {
+        const row = [...root.querySelectorAll('.vw-row')]
+          .find((r) => (r.querySelector('.vw-k')?.textContent || '').trim() === label);
+        if (row) row.remove();
+      };
+      if (s1) dropRow(s1, '碟面');
+      if (s2) dropRow(s2, '封面图');
 
       const renameButton = (which, from, to) => {
         const map = {
