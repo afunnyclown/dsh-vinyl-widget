@@ -14,41 +14,48 @@
 
 ## 安装
 
-```sh
-dsh plugin --profile desktop add "D:\deepseek harness\plugins\dsh-vinyl-widget"
-```
+> 路径随你放，**没有固定目录要求**。下面的 `<你的目录>` 换成自己 clone / 解压的位置即可。
 
-或在插件管理器里把这个包目录当 bundle 装。装完刷新页面（F5），设置左侧出现「唱片」。
-
-卸载：
-
-```sh
-dsh plugin --profile desktop remove dsh-vinyl-widget
-```
-
-## 其他人怎么装
-
-**方法 1：插件管理器（推荐）**
+### 方式 A：插件管理器（最简单）
 
 ```
-设置 → 插件 → 安装插件 → 填 https://github.com/afunnyclown/dsh-vinyl-widget
+设置 → 插件 → 安装插件
+  ├─ 填 Git 地址： https://github.com/afunnyclown/dsh-vinyl-widget
+  └─ 或选择本地目录（先按方式 B 把仓库弄到本地）
 ```
 
-若安装器不接受 Git 地址，用方法 2。
-
-**方法 2：下载解压 + 本地路径**
-
-1. 下载仓库 zip（或 `git clone https://github.com/afunnyclown/dsh-vinyl-widget.git`）；
-2. 设置 → 插件 → 安装插件 → 选择解压后的目录。
-
-**方法 3：命令行（装了 dsh CLI 的人）**
+### 方式 B：git clone 到任意位置
 
 ```bash
-dsh plugin add "D:\path\dsh-vinyl-widget"
+git clone https://github.com/afunnyclown/dsh-vinyl-widget.git
 ```
 
-> **依赖**：先安装音乐台 `dsh-music-panel`，否则只能显示唱片、不能播放/显示歌词。
-> 安装后刷新页面，设置左侧出现「唱片」即成功。
+然后在插件管理器里选这个目录；如果装了 `dsh` CLI，也可以直接：
+
+```bash
+# Windows
+dsh plugin add "C:\Users\me\plugins\dsh-vinyl-widget"
+# macOS / Linux
+dsh plugin add "/Users/me/plugins/dsh-vinyl-widget"
+```
+
+### 方式 C：zip 解压
+
+下载 Release 里的 `dsh-vinyl-widget-<version>.zip` → 解压到任意目录 → 插件管理器选该目录。
+
+### 装完
+
+刷新页面（F5），设置左侧出现「唱片」即为成功。
+
+### 卸载
+
+```bash
+dsh plugin remove dsh-vinyl-widget
+```
+
+或在插件管理器里移除该 bundle。
+
+> **依赖**：建议先安装音乐台 `dsh-music-panel`；没有它时唱片能显示、能换样式，但播放/歌词/队列不可用。
 
 ## 使用
 
