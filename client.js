@@ -2287,6 +2287,21 @@ window.__ModuleLoader__.load({
         </div>`;
       root.append(wrap);
 
+      let fitObserver = null;
+      const fitWrap = () => {
+        const host = root.parentElement || root;
+        const height = Math.max(host.clientHeight || 0, root.clientHeight || 0, window.innerHeight * 0.4);
+        wrap.style.minHeight = height ? height + 'px' : '';
+      };
+      fitWrap();
+      try {
+        if (typeof ResizeObserver === 'function') {
+          fitObserver = new ResizeObserver(() => fitWrap());
+          fitObserver.observe(root.parentElement || root);
+        }
+        window.addEventListener('resize', fitWrap);
+      } catch { /* ignore */ }
+
       const themeBtn = wrap.querySelector('[data-theme-toggle]');
       const THEME_KEY = 'dsh-vinyl-widget:panelTheme';
       const applyTheme = (theme) => {
@@ -2694,6 +2709,10 @@ window.__ModuleLoader__.load({
           document.removeEventListener(evt, audioRefresh, true);
         }
         if (typeof disposeSettings === 'function') disposeSettings();
+        try {
+          if (fitObserver) fitObserver.disconnect();
+          window.removeEventListener('resize', fitWrap);
+        } catch { /* ignore */ }
       };
     }
 
