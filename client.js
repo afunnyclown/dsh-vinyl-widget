@@ -2264,6 +2264,9 @@ window.__ModuleLoader__.load({
         .vp-mid .vw-dir-status { display: none; }
         .vp-mid .vw-gallery-wrap, .vp-mid .vw-lib-wrap { padding-top: 2px; }
         .vp-mid .vw-range { height: 3px; }
+        .vp-mid .vw-row.vp-cover-head { justify-content: flex-start !important; gap: 10px !important; }
+        .vp-mid .vw-row.vp-cover-head .vw-k { width: auto !important; flex: none; }
+        .vp-mid .vw-row.vp-cover-head button { margin-left: 0 !important; }
       `;
       return panelCssCache;
     }
@@ -2584,11 +2587,8 @@ window.__ModuleLoader__.load({
             btns[0].textContent = '上传';
             btns[0].classList.add('vw-btn-ghost');
           }
-          if (btns[1]) {
-            btns[1].textContent = '默认';
-            btns[1].classList.add('vw-btn-ghost');
-            btns[1].style.marginLeft = 'auto';
-          }
+          if (btns[1]) btns[1].remove();
+          coverRow.classList.add('vp-cover-head');
           const gal = s2.querySelector('.vw-gallery-wrap');
           if (gal) {
             const extra = [...gal.children].find((c) => c.classList && c.classList.contains('vw-k'));
