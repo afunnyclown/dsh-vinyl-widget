@@ -2249,6 +2249,7 @@ window.__ModuleLoader__.load({
       const qlist = wrap.querySelector('.vp-qlist');
       const qcount = wrap.querySelector('.vp-qcount');
       let queueSig = '';
+      let queueTracks = [];
 
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const queueRows = () => [...document.querySelectorAll('.mpv3-queue-row, .mp-queue-row')];
@@ -2273,14 +2274,35 @@ window.__ModuleLoader__.load({
         return queueRows().length > 0;
       };
 
+      const rowTitle = (row) => (row.textContent || '').replace(/\s+/g, ' ').trim();
+      const findRow = (title) => {
+        if (!title) return null;
+        const needle = String(title).toLowerCase();
+        return queueRows().find((row) => rowTitle(row).toLowerCase().includes(needle)) || null;
+      };
+
       const switchTo = async (index) => {
+        const target = queueTracks[index];
+        if (!target) return;
         await ensureQueueOpen();
-        const rows = queueRows();
-        if (rows[index]) {
-          rows[index].click();
-          await sleep(250);
-          if (queueRows()[index]) queueRows()[index].click();
+        let row = findRow(target.title);
+        if (!row) {
+          const list = document.querySelector('.mpv3-queue-list, .mp-queue-list');
+          if (list) {
+            list.scrollTop = Math.max(0, (list.scrollHeight * index) / Math.max(1, queueTracks.length) - list.clientHeight / 2);
+            await sleep(220);
+          }
+          row = findRow(target.title);
         }
+        if (!row) {
+          const rows = queueRows();
+          if (rows.length === 1) { rows[0].click(); return; }
+          return;
+        }
+        row.click();
+        await sleep(250);
+        const again = findRow(target.title);
+        if (again) again.click();
       };
 
       const loadQueue = async () => {
@@ -2290,6 +2312,7 @@ window.__ModuleLoader__.load({
           const state = json && json.state ? json.state : null;
           const queue = state && Array.isArray(state.queue) ? state.queue : [];
           const index = state && Number.isFinite(state.index) ? state.index : -1;
+          queueTracks = queue;
           const sig = queue.map((t) => (t && (t.title || t.path || '')) + '|' + (t && t.artist ? t.artist : '')).join('~') + '#' + index;
           if (sig === queueSig) return;
           queueSig = sig;
