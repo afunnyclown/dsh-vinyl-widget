@@ -514,10 +514,11 @@ window.__ModuleLoader__.load({
         enabled = next;
         wrap.classList.toggle('disabled', !enabled);
         layoutHost();
+        host.style.display = enabled ? '' : 'none';
+        host.style.visibility = enabled ? '' : 'hidden';
+        host.style.opacity = '';
         sw.classList.toggle('on', enabled);
         write(K.on, enabled ? '1' : '0');
-        if (!enabled) host.style.opacity = '0.85';
-        else host.style.opacity = '';
       }
       applyEnabled(enabled);
 
@@ -1038,7 +1039,10 @@ window.__ModuleLoader__.load({
 
       loadFallback();
       paint();
-      setInterval(paint, 900);
+      setInterval(paint, 250);
+      for (const evt of ['play', 'pause', 'ended', 'loadedmetadata', 'seeking']) {
+        document.addEventListener(evt, () => paint(), true);
+      }
       setInterval(() => { if (!navigator.mediaSession?.metadata?.title) loadFallback(); }, 12000);
     }
 
@@ -1840,7 +1844,7 @@ window.__ModuleLoader__.load({
       }
 
       refresh();
-      const timer = setInterval(refresh, 1500);
+      const timer = setInterval(refresh, 700);
       return () => {
         clearInterval(timer);
         if (statusTimer) clearInterval(statusTimer);
@@ -1881,7 +1885,9 @@ window.__ModuleLoader__.load({
       const style = document.createElement('style');
       style.id = 'vw-panel-css';
       style.textContent = `
-        .vp-wrap { max-width: 780px; margin: 0 auto; padding: 26px 24px 70px; color: #e9e6df; }
+        .vp-wrap { max-width: 1180px; margin: 0 auto; padding: 24px 26px 80px; color: #e9e6df; }
+        .vp-cols { display: flex; gap: 34px; align-items: flex-start; }
+        .vp-left { flex: none; width: 440px; display: flex; flex-direction: column; align-items: center; }
         .vp-head { display: flex; align-items: baseline; justify-content: center; gap: 12px; margin-bottom: 18px; }
         .vp-head h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: .02em; }
         .vp-head span { font-size: 12px; color: #9a958c; }
@@ -1934,8 +1940,8 @@ window.__ModuleLoader__.load({
         .vp-btn.icon { width: 42px; padding: 0; font-size: 13px; }
         .vp-sep { width: 1px; height: 22px; background: rgba(255,255,255,.12); margin: 0 4px; }
 
-        .vp-card { margin-top: 28px; background: #fdfcf9; color: #2a2724; border-radius: 18px;
-          padding: 6px 22px 20px; box-shadow: 0 14px 40px rgba(0,0,0,.28); }
+        .vp-card { flex: 1; min-width: 0; background: #fdfcf9; color: #2a2724; border-radius: 18px;
+          padding: 6px 22px 22px; box-shadow: 0 14px 40px rgba(0,0,0,.28); }
         .vp-card .vw-card { display: none; }
         .vp-card-title { font-size: 13px; font-weight: 700; color: #3a5a86; padding: 16px 0 2px;
           border-bottom: 1px solid rgba(0,0,0,.08); margin-bottom: 4px; }
@@ -1973,6 +1979,8 @@ window.__ModuleLoader__.load({
       wrap.className = 'vp-wrap';
       wrap.innerHTML = `
         <div class="vp-head"><h2>唱片</h2><span>与悬浮唱片双向同步</span></div>
+        <div class="vp-cols">
+        <div class="vp-left">
         <div class="vp-stage">
           <div class="vp-disc"><div class="vp-grooves"></div><div class="vp-sheen"></div></div>
           <div class="vp-label"><img alt="" /></div>
@@ -1992,9 +2000,11 @@ window.__ModuleLoader__.load({
           <button class="vp-btn" data-speed="45">45</button>
           <button class="vp-btn" data-speed="78">78</button>
         </div>
+        </div>
         <div class="vp-card">
           <div class="vp-card-title">全部设置</div>
           <div class="vw-set"></div>
+        </div>
         </div>`;
       root.append(wrap);
 
@@ -2066,11 +2076,18 @@ window.__ModuleLoader__.load({
       const disposeSettings = mountSettings(settingsHost);
 
       window.addEventListener('dsh-vinyl:config', refresh);
-      const timer = setInterval(refresh, 900);
+      const audioRefresh = () => refresh();
+      for (const evt of ['play', 'pause', 'ended', 'loadedmetadata', 'seeking']) {
+        document.addEventListener(evt, audioRefresh, true);
+      }
+      const timer = setInterval(refresh, 250);
       refresh();
       return () => {
         clearInterval(timer);
         window.removeEventListener('dsh-vinyl:config', refresh);
+        for (const evt of ['play', 'pause', 'ended', 'loadedmetadata', 'seeking']) {
+          document.removeEventListener(evt, audioRefresh, true);
+        }
         if (typeof disposeSettings === 'function') disposeSettings();
       };
     }
