@@ -29,7 +29,6 @@ window.__ModuleLoader__.load({
     const STYLES = ['vinyl', 'silver', 'neon', 'custom'];
 
     function apply(ctx) {
-      registerSettings(ctx);
       registerPanel(ctx);
       void migrateLibs();
       const NS = 'dsh-vinyl-widget';
@@ -1988,6 +1987,21 @@ window.__ModuleLoader__.load({
         .vp-qname { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .vp-qartist { font-size: 11px; color: var(--dsw-alias-text-3, #8c8478); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .vp-qdur { flex: none; font-size: 11px; color: var(--dsw-alias-text-3, #8c8478); }
+        .vp-lyric {
+          flex: none; height: 34px; margin-top: 2px; display: flex; align-items: center; justify-content: center;
+          overflow: hidden; position: relative;
+        }
+        .vp-lyric-text {
+          max-width: 90%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+          font-size: 13px; font-weight: 500; letter-spacing: .02em;
+          color: var(--dsw-alias-text-2, #5c554b);
+          background: linear-gradient(90deg, #d1582b, #b9803a 55%, #7a6a55);
+          -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+          opacity: 0; transform: translateY(10px);
+          transition: opacity .35s ease, transform .35s ease;
+        }
+        .vp-lyric-text.on { opacity: 1; transform: translateY(0); }
+        .vp-lyric-text.swap { opacity: 0; transform: translateY(-10px); }
         .vp-right { min-height: 0; }
 
         /* compact overrides for the embedded settings */
@@ -2104,7 +2118,8 @@ window.__ModuleLoader__.load({
         <div class="vp-playlist" style="display:flex;flex-direction:column;padding-top:8px;margin-top:10px;min-height:0;height:138px;border-top:1px solid rgba(0,0,0,.08)">
           <div class="vp-qhead">播放队列 <em class="vp-qcount">0 首</em></div>
           <div class="vp-qlist" style="display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:6px 0;flex:1 1 auto;min-height:0"></div>
-        </div>`;
+        </div>
+        <div class="vp-lyric"><span class="vp-lyric-text"></span></div>`;
       const localStyle = document.createElement('style');
       localStyle.id = 'vw-panel-css-local';
       localStyle.textContent = panelCssText();
@@ -2235,18 +2250,36 @@ window.__ModuleLoader__.load({
       const qcount = wrap.querySelector('.vp-qcount');
       let queueSig = '';
 
-      const switchTo = (index) => {
-        const clickRow = () => {
-          const rows = [...document.querySelectorAll('.mp-queue-row')];
-          if (rows[index]) { rows[index].click(); return true; }
-          return false;
-        };
-        if (clickRow()) return;
-        const toggle = document.querySelector('button.mpv3-queue-btn')
-          || [...document.querySelectorAll('button, [role="button"]')].find((b) => /播放队列|队列/.test((b.getAttribute('title') || '') + (b.getAttribute('aria-label') || '')));
-        if (toggle) {
-          toggle.click();
-          setTimeout(() => { clickRow(); }, 300);
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const queueRows = () => [...document.querySelectorAll('.mp-queue-row')];
+
+      const ensureQueueOpen = async () => {
+        if (queueRows().length) return true;
+        const inPanel = (node) => node.closest('[class*="mp-"]') !== null;
+        const candidates = [
+          document.querySelector('button.mpv3-queue-btn'),
+          document.querySelector('.mp-cap-queue button'),
+          document.querySelector('.mp-cap-queue'),
+          ...[...document.querySelectorAll('button, [role="button"]')].filter((b) => inPanel(b)
+            && /队列|播放列表|playlist/i.test((b.getAttribute('title') || '') + (b.getAttribute('aria-label') || '') + (b.textContent || '').trim().slice(0, 8))),
+        ].filter(Boolean);
+        for (const btn of candidates) {
+          try { btn.click(); } catch { /* ignore */ }
+          for (let i = 0; i < 10; i += 1) {
+            await sleep(100);
+            if (queueRows().length) return true;
+          }
+        }
+        return queueRows().length > 0;
+      };
+
+      const switchTo = async (index) => {
+        await ensureQueueOpen();
+        const rows = queueRows();
+        if (rows[index]) {
+          rows[index].click();
+          await sleep(250);
+          if (queueRows()[index]) queueRows()[index].click();
         }
       };
 
@@ -2288,6 +2321,34 @@ window.__ModuleLoader__.load({
         } catch { /* panel offline */ }
       };
 
+      const lyricEl = wrap.querySelector('.vp-lyric-text');
+      let lyricText = '';
+      let lyricTimer = null;
+      const setLyric = (text) => {
+        if (text === lyricText) return;
+        lyricText = text;
+        if (!text) {
+          lyricEl.classList.remove('on', 'swap');
+          lyricEl.textContent = '';
+          return;
+        }
+        lyricEl.classList.add('swap');
+        lyricEl.classList.remove('on');
+        if (lyricTimer) clearTimeout(lyricTimer);
+        lyricTimer = setTimeout(() => {
+          lyricEl.textContent = text;
+          lyricEl.classList.remove('swap');
+          requestAnimationFrame(() => lyricEl.classList.add('on'));
+        }, 180);
+      };
+      const readLyric = () => {
+        const node = document.querySelector('.mp-composer-lyrics');
+        const text = node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '';
+        setLyric(text);
+      };
+      readLyric();
+      const lyricTimerId = setInterval(readLyric, 400);
+
       const settingsHost = document.createElement('div');
       settingsHost.className = 'vw-set';
       const disposeSettings = mountSettings(settingsHost);
@@ -2321,6 +2382,8 @@ window.__ModuleLoader__.load({
       return () => {
         clearInterval(timer);
         clearInterval(queueTimer);
+        clearInterval(lyricTimerId);
+        if (lyricTimer) clearTimeout(lyricTimer);
         window.removeEventListener('dsh-vinyl:config', refresh);
         for (const evt of ['play', 'pause', 'ended', 'loadedmetadata', 'seeking']) {
           document.removeEventListener(evt, audioRefresh, true);
