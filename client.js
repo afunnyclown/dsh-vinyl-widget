@@ -1970,6 +1970,25 @@ window.__ModuleLoader__.load({
           background: var(--dsw-alias-border-l2, rgba(0,0,0,.08)); transition: background .15s;
         }
         .vp-split:hover::after, .vp-split.drag::after { background: rgba(209,88,43,.65); }
+        .vp-playlist { flex: none; margin-top: 10px; padding-top: 8px; min-height: 0; height: 138px;
+          display: flex; flex-direction: column; border-top: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08)); }
+        .vp-qhead { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; font-weight: 600;
+          color: var(--dsw-alias-text-1, #1b1a18); }
+        .vp-qhead em { font-style: normal; font-weight: 400; font-size: 11.5px; color: var(--dsw-alias-text-3, #8c8478); }
+        .vp-qlist { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 6px 0;
+          flex: 1 1 auto; min-height: 0; scrollbar-width: thin; }
+        .vp-qlist::-webkit-scrollbar { height: 6px; }
+        .vp-qlist::-webkit-scrollbar-thumb { background: rgba(0,0,0,.18); border-radius: 3px; }
+        .vp-qcard { flex: none; width: 170px; display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+          border-radius: 10px; border: 1px solid transparent; cursor: pointer; min-width: 0; }
+        .vp-qcard:hover { background: rgba(0,0,0,.04); }
+        .vp-qcard.on { background: rgba(209,88,43,.10); border-color: rgba(209,88,43,.35); }
+        .vp-qcover { width: 36px; height: 36px; flex: none; border-radius: 6px;
+          background: #dedad2 center/cover no-repeat; }
+        .vp-qtext { min-width: 0; flex: 1 1 auto; }
+        .vp-qname { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vp-qartist { font-size: 11px; color: var(--dsw-alias-text-3, #8c8478); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vp-qdur { flex: none; font-size: 11px; color: var(--dsw-alias-text-3, #8c8478); }
         .vp-right { min-height: 0; }
 
         /* compact overrides for the embedded settings */
@@ -2071,6 +2090,10 @@ window.__ModuleLoader__.load({
           <div class="vp-col vp-colA"></div>
           <div class="vp-split" data-split="mid" title="拖动调整宽度"></div>
           <div class="vp-col vp-colB"></div>
+        </div>
+        <div class="vp-playlist">
+          <div class="vp-qhead">播放队列 <em class="vp-qcount">0 首</em></div>
+          <div class="vp-qlist"></div>
         </div>`;
       root.append(wrap);
 
@@ -2194,6 +2217,63 @@ window.__ModuleLoader__.load({
         handle.addEventListener('pointercancel', onUp);
       });
 
+      const qlist = wrap.querySelector('.vp-qlist');
+      const qcount = wrap.querySelector('.vp-qcount');
+      let queueSig = '';
+
+      const switchTo = (index) => {
+        const clickRow = () => {
+          const rows = [...document.querySelectorAll('.mp-queue-row')];
+          if (rows[index]) { rows[index].click(); return true; }
+          return false;
+        };
+        if (clickRow()) return;
+        const toggle = document.querySelector('button.mpv3-queue-btn')
+          || [...document.querySelectorAll('button, [role="button"]')].find((b) => /播放队列|队列/.test((b.getAttribute('title') || '') + (b.getAttribute('aria-label') || '')));
+        if (toggle) {
+          toggle.click();
+          setTimeout(() => { clickRow(); }, 300);
+        }
+      };
+
+      const loadQueue = async () => {
+        try {
+          const res = await fetch('/music/state', { cache: 'no-store' });
+          const json = await res.json();
+          const state = json && json.state ? json.state : null;
+          const queue = state && Array.isArray(state.queue) ? state.queue : [];
+          const index = state && Number.isFinite(state.index) ? state.index : -1;
+          const sig = queue.map((t) => (t && (t.title || t.path || '')) + '|' + (t && t.artist ? t.artist : '')).join('~') + '#' + index;
+          if (sig === queueSig) return;
+          queueSig = sig;
+          qcount.textContent = queue.length + ' 首';
+          qlist.textContent = '';
+          queue.forEach((track, i) => {
+            const card = document.createElement('div');
+            card.className = 'vp-qcard' + (i === index ? ' on' : '');
+            const cover = document.createElement('div');
+            cover.className = 'vp-qcover';
+            if (track && track.coverUrl) cover.style.backgroundImage = 'url("' + track.coverUrl + '")';
+            const text = document.createElement('div');
+            text.className = 'vp-qtext';
+            const name = document.createElement('div');
+            name.className = 'vp-qname';
+            name.textContent = (track && (track.title || track.path)) || '未知曲目';
+            const artist = document.createElement('div');
+            artist.className = 'vp-qartist';
+            artist.textContent = (track && track.artist) || '';
+            text.append(name, artist);
+            const dur = document.createElement('div');
+            dur.className = 'vp-qdur';
+            const secs = Math.round(Number(track && track.durationSec) || 0);
+            dur.textContent = secs ? Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : '';
+            card.append(cover, text, dur);
+            card.addEventListener('click', () => switchTo(i));
+            qlist.append(card);
+          });
+        } catch { /* panel offline */ }
+      };
+
       const settingsHost = document.createElement('div');
       settingsHost.className = 'vw-set';
       const disposeSettings = mountSettings(settingsHost);
@@ -2221,9 +2301,12 @@ window.__ModuleLoader__.load({
         document.addEventListener(evt, audioRefresh, true);
       }
       const timer = setInterval(refresh, 250);
+      const queueTimer = setInterval(loadQueue, 1200);
+      void loadQueue();
       refresh();
       return () => {
         clearInterval(timer);
+        clearInterval(queueTimer);
         window.removeEventListener('dsh-vinyl:config', refresh);
         for (const evt of ['play', 'pause', 'ended', 'loadedmetadata', 'seeking']) {
           document.removeEventListener(evt, audioRefresh, true);
