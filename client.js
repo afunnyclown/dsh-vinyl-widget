@@ -1993,6 +1993,20 @@ window.__ModuleLoader__.load({
         .vp-wrap .vw-lib { min-height: 46px; gap: 8px; }
         .vp-wrap .vw-gallery-wrap { padding-top: 4px; }
         .vp-wrap .vw-gallery-empty { font-size: 11px; }
+        .vp-wrap .vw-set, .vp-wrap .vw-lib-wrap, .vp-wrap .vw-gallery-wrap, .vp-wrap .vw-row,
+        .vp-wrap .vw-section { min-width: 0; max-width: 100%; }
+        .vp-wrap .vw-gallery, .vp-wrap .vw-lib {
+          max-width: 100%; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+          scrollbar-width: thin; padding-bottom: 8px;
+        }
+        .vp-wrap .vw-gallery::-webkit-scrollbar, .vp-wrap .vw-lib::-webkit-scrollbar { height: 6px; }
+        .vp-wrap .vw-gallery::-webkit-scrollbar-thumb, .vp-wrap .vw-lib::-webkit-scrollbar-thumb {
+          background: rgba(0,0,0,.18); border-radius: 3px;
+        }
+        .vp-wrap .vw-gallery::-webkit-scrollbar-track, .vp-wrap .vw-lib::-webkit-scrollbar-track { background: transparent; }
+        .vp-wrap .vw-dir { min-width: 0; }
+        .vp-wrap .vw-thumb, .vp-wrap .vw-lib-item { scroll-snap-align: start; }
+        .vp-wrap .vw-gallery, .vp-wrap .vw-lib { scroll-snap-type: x proximity; }
         .vp-wrap .vw-dir-status { display: none; }
         .vp-wrap .vw-hint { display: none; }
         .vp-wrap .vw-frame { height: 390px; }
@@ -2187,8 +2201,8 @@ window.__ModuleLoader__.load({
       const colB = wrap.querySelector('.vp-colB');
       const sections = [...settingsHost.querySelectorAll(':scope > .vw-section')];
       const byTitle = (title) => sections.find((sec) => (sec.querySelector('.vw-section-title')?.textContent || '').trim() === title);
-      const groupA = ['启用', '大小', '唱臂', '位置'];
-      const groupB = ['样式', '封面'];
+      const groupA = ['样式', '封面'];
+      const groupB = ['启用', '大小', '唱臂', '位置'];
       for (const title of groupA) {
         const sec = byTitle(title);
         if (sec) colA.append(sec);
