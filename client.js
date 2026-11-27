@@ -838,7 +838,7 @@ window.__ModuleLoader__.load({
 
       async function switchTrack(index) {
         const clickRow = () => {
-          const rows = [...document.querySelectorAll('.mp-queue-row')];
+          const rows = [...document.querySelectorAll('.mpv3-queue-row, .mp-queue-row')];
           if (rows[index]) { rows[index].click(); return true; }
           return false;
         };
@@ -2251,7 +2251,7 @@ window.__ModuleLoader__.load({
       let queueSig = '';
 
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-      const queueRows = () => [...document.querySelectorAll('.mp-queue-row')];
+      const queueRows = () => [...document.querySelectorAll('.mpv3-queue-row, .mp-queue-row')];
 
       const ensureQueueOpen = async () => {
         if (queueRows().length) return true;
