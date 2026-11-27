@@ -1,0 +1,32 @@
+[
+  {
+    "id": "aurora",
+    "name": "极光",
+    "file": "aurora.png"
+  },
+  {
+    "id": "sunset",
+    "name": "落日",
+    "file": "sunset.png"
+  },
+  {
+    "id": "abyss",
+    "name": "深海",
+    "file": "abyss.png"
+  },
+  {
+    "id": "sakura",
+    "name": "樱雾",
+    "file": "sakura.png"
+  },
+  {
+    "id": "graphite",
+    "name": "石墨",
+    "file": "graphite.png"
+  },
+  {
+    "id": "lime",
+    "name": "青柠",
+    "file": "lime.png"
+  }
+]

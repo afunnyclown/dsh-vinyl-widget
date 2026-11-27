@@ -1,0 +1,5 @@
+[
+  { "id": "neon", "name": "霓虹刻纹", "file": "neon.png" },
+  { "id": "cream", "name": "奶油纹路", "file": "cream.png" },
+  { "id": "noir", "name": "墨玉金环", "file": "noir.png" }
+]

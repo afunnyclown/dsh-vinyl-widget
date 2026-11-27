@@ -1,0 +1,5 @@
+# dsh-vinyl-widget bundle patch: inserts a host row (no host behaviour) whose
+# client half mounts the floating vinyl.
+- insert:
+    - id: vinyl-widget
+      name: dsh-vinyl-widget

@@ -1,0 +1,46 @@
+{
+  "name": "dsh-vinyl-widget",
+  "version": "0.2.0",
+  "description": "A floating vinyl (or CD) widget for DeepSeek Harness: draggable, resizable, style library, cover library, folder import, and one-click play/pause that drives the music panel.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "styles",
+    "covers",
+    "docs",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": []
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "music",
+    "vinyl",
+    "turntable",
+    "widget"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}
