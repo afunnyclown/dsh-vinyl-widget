@@ -259,6 +259,7 @@ window.__ModuleLoader__.load({
           .no-arm .arm { display: none; }
           .has-disc .grooves { display: none; }
           .has-disc .label { display: none; }
+          .has-disc.has-cover .label { display: block; inset: 33%; }
 
           /* ── halo ─────────────────────────────────────────────────── */
           .halo {
@@ -947,6 +948,7 @@ window.__ModuleLoader__.load({
         positionCaption();
 
         const cover = customLabel || (m && m.cover) || '';
+        wrap.classList.toggle('has-cover', Boolean(cover));
         if (cover && img.dataset.src !== cover) {
           img.dataset.src = cover;
           img.src = cover;
