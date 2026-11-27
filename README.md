@@ -1,5 +1,7 @@
 # dsh-vinyl-widget
 
+[![GitHub](https://img.shields.io/badge/GitHub-afunnyclown%2Fdsh--vinyl--widget-24292f?logo=github)](https://github.com/afunnyclown/dsh-vinyl-widget)
+
 给 DeepSeek Harness 挂一张**悬浮黑胶唱片**：浮在界面最上层，跟着音乐台一起转，点一下就能播放 / 暂停。
 
 ![悬浮唱片](docs/vinyl.png)
