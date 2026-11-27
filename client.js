@@ -2289,9 +2289,12 @@ window.__ModuleLoader__.load({
 
       let fitObserver = null;
       const fitWrap = () => {
+        const rect = wrap.getBoundingClientRect();
+        const top = rect.top + (window.scrollY || 0);
         const host = root.parentElement || root;
-        const height = Math.max(host.clientHeight || 0, root.clientHeight || 0, window.innerHeight * 0.4);
-        wrap.style.minHeight = height ? height + 'px' : '';
+        const fillViewport = Math.max(0, window.innerHeight - top);
+        const height = Math.max(host.clientHeight || 0, fillViewport);
+        wrap.style.minHeight = height ? Math.ceil(height) + 'px' : '';
       };
       fitWrap();
       try {
