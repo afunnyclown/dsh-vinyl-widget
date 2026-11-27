@@ -26,6 +26,30 @@ dsh plugin --profile desktop add "D:\deepseek harness\plugins\dsh-vinyl-widget"
 dsh plugin --profile desktop remove dsh-vinyl-widget
 ```
 
+## 其他人怎么装
+
+**方法 1：插件管理器（推荐）**
+
+```
+设置 → 插件 → 安装插件 → 填 https://github.com/afunnyclown/dsh-vinyl-widget
+```
+
+若安装器不接受 Git 地址，用方法 2。
+
+**方法 2：下载解压 + 本地路径**
+
+1. 下载仓库 zip（或 `git clone https://github.com/afunnyclown/dsh-vinyl-widget.git`）；
+2. 设置 → 插件 → 安装插件 → 选择解压后的目录。
+
+**方法 3：命令行（装了 dsh CLI 的人）**
+
+```bash
+dsh plugin add "D:\path\dsh-vinyl-widget"
+```
+
+> **依赖**：先安装音乐台 `dsh-music-panel`，否则只能显示唱片、不能播放/显示歌词。
+> 安装后刷新页面，设置左侧出现「唱片」即成功。
+
 ## 使用
 
 ### 悬浮唱片
