@@ -1885,19 +1885,31 @@ window.__ModuleLoader__.load({
       const style = document.createElement('style');
       style.id = 'vw-panel-css';
       style.textContent = `
-        .vp-wrap { max-width: 1180px; margin: 0 auto; padding: 24px 26px 80px; color: #e9e6df; }
-        .vp-cols { display: flex; gap: 34px; align-items: flex-start; }
-        .vp-left { flex: none; width: 440px; display: flex; flex-direction: column; align-items: center; }
-        .vp-head { display: flex; align-items: baseline; justify-content: center; gap: 12px; margin-bottom: 18px; }
-        .vp-head h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: .02em; }
-        .vp-head span { font-size: 12px; color: #9a958c; }
+        .vp-wrap {
+          box-sizing: border-box; height: 100%; min-height: 0; overflow-y: auto;
+          padding: 20px 26px 80px; color: var(--dsw-alias-text-1, #1b1a18);
+          background: var(--dsw-alias-bg-layer-1, transparent);
+          font-family: inherit;
+        }
+        .vp-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 16px; }
+        .vp-head h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--dsw-alias-text-1, #1b1a18); }
+        .vp-head span { font-size: 12px; color: var(--dsw-alias-text-3, #8c8478); }
 
-        .vp-stage { position: relative; width: 420px; height: 420px; margin: 0 auto;
-          filter: drop-shadow(0 26px 50px rgba(0,0,0,.5)); }
-        .vp-disc { position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
+        .vp-cols { display: flex; gap: 22px; align-items: flex-start; }
+        .vp-left {
+          flex: none; width: 400px; padding: 20px 20px 22px; border-radius: 16px;
+          background: var(--dsw-alias-bg-layer-2, #faf8f4);
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.07));
+          display: flex; flex-direction: column; align-items: center;
+        }
+        .vp-stage { position: relative; width: 340px; height: 340px; margin: 2px auto 0; }
+        .vp-disc {
+          position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
           background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.05), transparent 58%),
             radial-gradient(circle at 34% 26%, #2a2a2e 0%, #131315 34%, #0a0a0c 74%, #050506 100%);
-          box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 -14px 38px rgba(0,0,0,.75); }
+          box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 -12px 32px rgba(0,0,0,.75),
+            0 12px 26px rgba(0,0,0,.18);
+        }
         .vp-disc.spin { animation: vpSpin var(--vp-spin, 2.4s) linear infinite; }
         @keyframes vpSpin { to { transform: rotate(360deg); } }
         .vp-grooves { position: absolute; inset: 3%; border-radius: 50%;
@@ -1908,14 +1920,14 @@ window.__ModuleLoader__.load({
           mix-blend-mode: screen; opacity: .85; }
         .vp-label { position: absolute; inset: 33%; border-radius: 50%; overflow: hidden;
           background: #1a1a1c center/cover no-repeat;
-          box-shadow: 0 0 0 4px rgba(255,255,255,.05), 0 3px 14px rgba(0,0,0,.55), inset 0 0 20px rgba(0,0,0,.35); }
+          box-shadow: 0 0 0 4px rgba(255,255,255,.06), 0 3px 12px rgba(0,0,0,.45); }
         .vp-label img { width: 100%; height: 100%; object-fit: cover; display: none; }
-        .vp-spindle { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%,-50%);
+        .vp-spindle { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; transform: translate(-50%,-50%);
           border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f4f2ee, #a9a49b 60%, #6d6961); }
-        .vp-arm { position: absolute; right: -7%; top: 4%; width: 46%; height: 10px; transform-origin: 96% 50%;
-          transform: rotate(-24deg); border-radius: 8px; transition: transform .35s ease;
-          background: linear-gradient(90deg, #cfcac2, #8f8a82); box-shadow: 0 5px 14px rgba(0,0,0,.4); }
-        .vp-arm::after { content: ''; position: absolute; left: -12px; top: -4px; width: 24px; height: 18px; border-radius: 5px; background: #b9b4ab; }
+        .vp-arm { position: absolute; right: -6%; top: 5%; width: 44%; height: 8px; transform-origin: 96% 50%;
+          transform: rotate(-24deg); border-radius: 8px; transition: transform .3s ease;
+          background: linear-gradient(90deg, #cfcac2, #8f8a82); box-shadow: 0 4px 10px rgba(0,0,0,.3); }
+        .vp-arm::after { content: ''; position: absolute; left: -10px; top: -3px; width: 20px; height: 15px; border-radius: 4px; background: #b9b4ab; }
         .vp-arm.lift { transform: rotate(-38deg); }
         .vp-stage.no-arm .vp-arm { display: none; }
         .vp-stage.has-disc .vp-grooves { display: none; }
@@ -1924,27 +1936,30 @@ window.__ModuleLoader__.load({
 
         .vp-style-silver .vp-disc { background: radial-gradient(circle at 34% 26%, #f7f7f8 0%, #cfd2d6 30%, #9ea3aa 68%, #7c8188 100%); }
         .vp-style-silver .vp-grooves { opacity: .45; }
-        .vp-style-neon .vp-disc { background: radial-gradient(circle at 34% 26%, #123a44 0%, #0b2830 36%, #071a20 74%, #040f13 100%); box-shadow: inset 0 0 0 1px rgba(120,220,255,.35), inset 0 0 40px rgba(60,200,255,.25); }
+        .vp-style-neon .vp-disc { background: radial-gradient(circle at 34% 26%, #123a44 0%, #0b2830 36%, #071a20 74%, #040f13 100%);
+          box-shadow: inset 0 0 0 1px rgba(120,220,255,.35), inset 0 0 36px rgba(60,200,255,.25), 0 12px 26px rgba(0,0,0,.2); }
         .vp-style-neon .vp-grooves { opacity: .7; filter: drop-shadow(0 0 3px rgba(90,220,255,.8)); }
         .vp-style-custom:not(.has-disc) .vp-disc { background: radial-gradient(circle at 50% 42%, #3b3b42, #1b1b1f 72%); }
         .vp-style-custom:not(.has-disc) .vp-grooves { opacity: .18; }
 
-        .vp-meta { text-align: center; margin-top: 18px; }
-        .vp-title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .vp-artist { margin-top: 4px; font-size: 12px; color: #a8a29a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .vp-controls { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
-        .vp-btn { height: 34px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14);
-          background: rgba(255,255,255,.07); color: #e9e6df; font-size: 13px; cursor: pointer; }
-        .vp-btn:hover { background: rgba(255,255,255,.14); }
+        .vp-meta { text-align: center; margin-top: 16px; min-height: 38px; }
+        .vp-title { font-size: 14px; font-weight: 600; color: var(--dsw-alias-text-1, #1b1a18);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+        .vp-artist { margin-top: 3px; font-size: 12px; color: var(--dsw-alias-text-3, #8c8478);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+        .vp-controls { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+        .vp-btn { height: 30px; padding: 0 13px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 12.5px;
+          border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.12));
+          background: var(--dsw-alias-bg-layer-1, #fff);
+          color: var(--dsw-alias-text-1, #1b1a18); }
+        .vp-btn:hover { border-color: rgba(209,88,43,.45); }
         .vp-btn.on { background: #d1582b; border-color: #d1582b; color: #fff; }
-        .vp-btn.icon { width: 42px; padding: 0; font-size: 13px; }
-        .vp-sep { width: 1px; height: 22px; background: rgba(255,255,255,.12); margin: 0 4px; }
+        .vp-btn.icon { width: 38px; padding: 0; font-size: 11px; }
+        .vp-sep { width: 1px; height: 20px; background: var(--dsw-alias-border-l1, rgba(0,0,0,.12)); margin: 0 2px; }
 
-        .vp-card { flex: 1; min-width: 0; background: #fdfcf9; color: #2a2724; border-radius: 18px;
-          padding: 6px 22px 22px; box-shadow: 0 14px 40px rgba(0,0,0,.28); }
-        .vp-card .vw-card { display: none; }
-        .vp-card-title { font-size: 13px; font-weight: 700; color: #3a5a86; padding: 16px 0 2px;
-          border-bottom: 1px solid rgba(0,0,0,.08); margin-bottom: 4px; }
+        .vp-right { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        .vp-right .vw-card { display: none; }
+        .vp-hint { font-size: 12px; color: var(--dsw-alias-text-3, #8c8478); }
       `;
       document.head.append(style);
     }
@@ -1980,31 +1995,30 @@ window.__ModuleLoader__.load({
       wrap.innerHTML = `
         <div class="vp-head"><h2>唱片</h2><span>与悬浮唱片双向同步</span></div>
         <div class="vp-cols">
-        <div class="vp-left">
-        <div class="vp-stage">
-          <div class="vp-disc"><div class="vp-grooves"></div><div class="vp-sheen"></div></div>
-          <div class="vp-label"><img alt="" /></div>
-          <div class="vp-spindle"></div>
-          <div class="vp-arm lift"></div>
-        </div>
-        <div class="vp-meta">
-          <div class="vp-title">未在播放</div>
-          <div class="vp-artist"></div>
-        </div>
-        <div class="vp-controls">
-          <button class="vp-btn icon" data-act="prev" title="上一首">◀◀</button>
-          <button class="vp-btn" data-act="play">播放 / 暂停</button>
-          <button class="vp-btn icon" data-act="next" title="下一首">▶▶</button>
-          <span class="vp-sep"></span>
-          <button class="vp-btn" data-speed="33">33⅓</button>
-          <button class="vp-btn" data-speed="45">45</button>
-          <button class="vp-btn" data-speed="78">78</button>
-        </div>
-        </div>
-        <div class="vp-card">
-          <div class="vp-card-title">全部设置</div>
-          <div class="vw-set"></div>
-        </div>
+          <div class="vp-left">
+            <div class="vp-stage">
+              <div class="vp-disc"><div class="vp-grooves"></div><div class="vp-sheen"></div></div>
+              <div class="vp-label"><img alt="" /></div>
+              <div class="vp-spindle"></div>
+              <div class="vp-arm lift"></div>
+            </div>
+            <div class="vp-meta">
+              <div class="vp-title">未在播放</div>
+              <div class="vp-artist"></div>
+            </div>
+            <div class="vp-controls">
+              <button class="vp-btn icon" data-act="prev" title="上一首">◀◀</button>
+              <button class="vp-btn" data-act="play">播放 / 暂停</button>
+              <button class="vp-btn icon" data-act="next" title="下一首">▶▶</button>
+              <span class="vp-sep"></span>
+              <button class="vp-btn" data-speed="33">33⅓</button>
+              <button class="vp-btn" data-speed="45">45</button>
+              <button class="vp-btn" data-speed="78">78</button>
+            </div>
+          </div>
+          <div class="vp-right">
+            <div class="vw-set"></div>
+          </div>
         </div>`;
       root.append(wrap);
 
@@ -2061,10 +2075,10 @@ window.__ModuleLoader__.load({
 
       wrap.addEventListener('click', (ev) => {
         const btn = ev.target.closest('button');
-        if (!btn || !btn.dataset.act && !btn.dataset.speed) return;
-        if (btn.dataset.act === 'play') { panelTogglePlay(); setTimeout(refresh, 80); return; }
-        if (btn.dataset.act === 'prev') { panelSkip(-1); setTimeout(refresh, 400); return; }
-        if (btn.dataset.act === 'next') { panelSkip(1); setTimeout(refresh, 400); return; }
+        if (!btn) return;
+        if (btn.dataset.act === 'play') { panelTogglePlay(); setTimeout(refresh, 60); return; }
+        if (btn.dataset.act === 'prev') { panelSkip(-1); setTimeout(refresh, 250); return; }
+        if (btn.dataset.act === 'next') { panelSkip(1); setTimeout(refresh, 250); return; }
         if (btn.dataset.speed) {
           localStorage.setItem('dsh-vinyl-widget:speed', btn.dataset.speed);
           window.dispatchEvent(new CustomEvent('dsh-vinyl:config'));
