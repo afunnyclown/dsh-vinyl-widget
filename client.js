@@ -1880,11 +1880,10 @@ window.__ModuleLoader__.load({
 
     const SPEED_PRESETS = { '33': 2.4, '45': 1.7, '78': 1.1 };
 
-    function ensurePanelCss() {
-      if (document.getElementById('vw-panel-css')) return;
-      const style = document.createElement('style');
-      style.id = 'vw-panel-css';
-      style.textContent = `
+    let panelCssCache = '';
+    function panelCssText() {
+      if (panelCssCache) return panelCssCache;
+      panelCssCache = `
         .vp-wrap {
           box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden;
           padding: 14px 18px 16px; color: var(--dsw-alias-text-1, #1b1a18);
@@ -2030,7 +2029,18 @@ window.__ModuleLoader__.load({
         .vp-wrap .vw-hint { display: none; }
         .vp-wrap .vw-frame { height: 390px; }
       `;
-      document.head.append(style);
+      return panelCssCache;
+    }
+    function ensurePanelCss() {
+      const css = panelCssText();
+      let el = document.getElementById('vw-panel-css');
+      if (!el) {
+        el = document.createElement('style');
+        el.id = 'vw-panel-css';
+        document.head.append(el);
+      }
+      if (el.textContent !== css) el.textContent = css;
+      return css;
     }
 
     function panelAudio() {
@@ -2091,10 +2101,14 @@ window.__ModuleLoader__.load({
           <div class="vp-split" data-split="mid" title="拖动调整宽度"></div>
           <div class="vp-col vp-colB"></div>
         </div>
-        <div class="vp-playlist">
+        <div class="vp-playlist" style="display:flex;flex-direction:column;padding-top:8px;margin-top:10px;min-height:0;height:138px;border-top:1px solid rgba(0,0,0,.08)">
           <div class="vp-qhead">播放队列 <em class="vp-qcount">0 首</em></div>
-          <div class="vp-qlist"></div>
+          <div class="vp-qlist" style="display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:6px 0;flex:1 1 auto;min-height:0"></div>
         </div>`;
+      const localStyle = document.createElement('style');
+      localStyle.id = 'vw-panel-css-local';
+      localStyle.textContent = panelCssText();
+      wrap.prepend(localStyle);
       root.append(wrap);
 
       const stage = wrap.querySelector('.vp-stage');
