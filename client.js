@@ -1879,9 +1879,17 @@ window.__ModuleLoader__.load({
       });
     }
 
-    /* ── 侧边栏「唱片」页 ─────────────────────────────────────────── */
+    /* ── 侧边栏「唱片」页（editorial 设计） ───────────────────────── */
 
     const SPEED_PRESETS = { '33': 2.4, '45': 1.7, '78': 1.1 };
+    const SPEED_ORDER = ['33', '45', '78'];
+
+    function ensurePanelCss() {
+      if (document.getElementById('vw-panel-css') && document.getElementById('vw-panel-css').dataset.v === '5') {
+        return panelCssText();
+      }
+      return panelCssText();
+    }
 
     let panelCssCache = '';
     function panelCssText() {
@@ -1889,29 +1897,49 @@ window.__ModuleLoader__.load({
       panelCssCache = `
         .vp-wrap {
           box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden;
-          padding: 14px 18px 16px; color: var(--dsw-alias-text-1, #1b1a18);
-          background: var(--dsw-alias-bg-layer-1, transparent); font-family: inherit; font-size: 13px;
-          letter-spacing: -0.015em;
-          display: flex; flex-direction: column;
+          padding: 10px 22px 0; color: var(--dsw-alias-text-1, #1c1a17);
+          background: var(--dsw-alias-bg-layer-1, transparent);
+          font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+          font-size: 13px; display: flex; flex-direction: column; gap: 8px;
         }
-        .vp-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; flex: none; }
-        .vp-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
-        .vp-head span { font-size: 12px; color: var(--dsw-alias-text-3, #8c8478); }
+        .vp-wrap * { box-sizing: border-box; }
 
-        .vp-cols { display: flex; gap: 18px; align-items: stretch; flex: 1 1 auto; min-height: 0; }
-        .vp-left {
-          flex: none; width: 300px; padding: 14px 12px 12px; border-radius: 14px;
-          background: var(--dsw-alias-bg-layer-2, #faf8f4);
-          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.07));
-          display: flex; flex-direction: column; align-items: center; min-height: 0;
+        /* header */
+        .vp-head { display: flex; align-items: center; gap: 10px; flex: none; height: 44px; }
+        .vp-logo {
+          width: 30px; height: 30px; border-radius: 50%; flex: none;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14));
+          display: grid; place-items: center;
         }
-        .vp-stage { position: relative; width: 100%; max-width: 320px; aspect-ratio: 1 / 1; margin: 2px auto 0; flex: none; }
+        .vp-logo i { width: 12px; height: 12px; border-radius: 50%; background: #d1582b; display: block; box-shadow: 0 0 0 3px color-mix(in srgb, #d1582b 22%, transparent); }
+        .vp-title-main {
+          margin: 0; font-family: Georgia, "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
+          font-size: 22px; font-weight: 700; font-style: italic; letter-spacing: .02em;
+        }
+
+        .vp-grid { flex: 1 1 auto; min-height: 0; display: grid; gap: 18px; grid-template-columns: 310px minmax(0, 1fr) 300px; }
+        .vp-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* left player card */
+        .vp-player {
+          flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center;
+          border-radius: 16px; padding: 14px 16px 10px;
+          background: var(--dsw-alias-bg-layer-2, #f7f4ee);
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08));
+          position: relative; overflow: hidden;
+        }
+        .vp-eyebrow {
+          align-self: flex-start; display: flex; align-items: center; gap: 6px;
+          font-family: Georgia, "Times New Roman", serif; font-style: italic;
+          font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; opacity: .62;
+        }
+        .vp-eyebrow::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #d1582b; }
+        .vp-stage { position: relative; width: 100%; max-width: 232px; aspect-ratio: 1/1; margin: 6px auto 0; flex: none; }
         .vp-disc {
           position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
           background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.05), transparent 58%),
             radial-gradient(circle at 34% 26%, #2a2a2e 0%, #131315 34%, #0a0a0c 74%, #050506 100%);
-          box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 -10px 26px rgba(0,0,0,.75),
-            0 10px 22px rgba(0,0,0,.16);
+          box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 -12px 30px rgba(0,0,0,.75), 0 14px 30px rgba(0,0,0,.22);
         }
         .vp-disc.spin { animation: vpSpin var(--vp-spin, 2.4s) linear infinite; }
         @keyframes vpSpin { to { transform: rotate(360deg); } }
@@ -1923,133 +1951,191 @@ window.__ModuleLoader__.load({
           mix-blend-mode: screen; opacity: .85; }
         .vp-label { position: absolute; inset: 33%; border-radius: 50%; overflow: hidden;
           background: #1a1a1c center/cover no-repeat;
-          box-shadow: 0 0 0 4px rgba(255,255,255,.06), 0 3px 12px rgba(0,0,0,.45); }
+          box-shadow: 0 0 0 3px rgba(255,255,255,.05), 0 3px 12px rgba(0,0,0,.45); }
         .vp-label img { width: 100%; height: 100%; object-fit: cover; display: none; }
-        .vp-spindle { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%,-50%);
+        .vp-spindle { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; transform: translate(-50%,-50%);
           border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f4f2ee, #a9a49b 60%, #6d6961); }
-        .vp-arm { position: absolute; right: -6%; top: 5%; width: 44%; height: 7px; transform-origin: 96% 50%;
-          transform: rotate(-24deg); border-radius: 8px; transition: transform .3s ease;
-          background: linear-gradient(90deg, #cfcac2, #8f8a82); box-shadow: 0 4px 10px rgba(0,0,0,.3); }
+        .vp-arm { position: absolute; right: -7%; top: 3%; width: 44%; height: 6px; transform-origin: 96% 50%;
+          transform: rotate(-24deg); border-radius: 8px; transition: transform .35s ease;
+          background: linear-gradient(90deg, #d6d1c9, #8f8a82); box-shadow: 0 4px 10px rgba(0,0,0,.3); }
         .vp-arm::after { content: ''; position: absolute; left: -9px; top: -3px; width: 18px; height: 13px; border-radius: 4px; background: #b9b4ab; }
         .vp-arm.lift { transform: rotate(-38deg); }
         .vp-stage.no-arm .vp-arm { display: none; }
         .vp-stage.has-disc .vp-grooves { display: none; }
         .vp-stage.has-disc .vp-label { display: none; }
         .vp-stage.has-disc.has-cover .vp-label { display: block; inset: 33%; }
-
+        .vp-turntable-note {
+          position: absolute; right: 10px; bottom: 6px;
+          font-family: Georgia, serif; font-style: italic; font-size: 9.5px; letter-spacing: .22em; opacity: .38;
+        }
         .vp-style-silver .vp-disc { background: radial-gradient(circle at 34% 26%, #f7f7f8 0%, #cfd2d6 30%, #9ea3aa 68%, #7c8188 100%); }
         .vp-style-silver .vp-grooves { opacity: .45; }
         .vp-style-neon .vp-disc { background: radial-gradient(circle at 34% 26%, #123a44 0%, #0b2830 36%, #071a20 74%, #040f13 100%);
-          box-shadow: inset 0 0 0 1px rgba(120,220,255,.35), inset 0 0 30px rgba(60,200,255,.25), 0 10px 22px rgba(0,0,0,.2); }
+          box-shadow: inset 0 0 0 1px rgba(120,220,255,.35), inset 0 0 30px rgba(60,200,255,.25), 0 14px 30px rgba(0,0,0,.22); }
         .vp-style-neon .vp-grooves { opacity: .7; filter: drop-shadow(0 0 3px rgba(90,220,255,.8)); }
         .vp-style-custom:not(.has-disc) .vp-disc { background: radial-gradient(circle at 50% 42%, #3b3b42, #1b1b1f 72%); }
         .vp-style-custom:not(.has-disc) .vp-grooves { opacity: .18; }
 
-        .vp-meta { text-align: center; margin-top: 10px; min-height: 34px; }
-        .vp-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
-        .vp-artist { margin-top: 2px; font-size: 12px; color: var(--dsw-alias-text-3, #8c8478);
-          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
-        .vp-controls { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 8px; }
-        .vp-controls.row2 { margin-top: 6px; }
-        .vp-controls .vp-btn { font-size: 11.5px; padding: 0 8px; }
-        .vp-btn { height: 26px; padding: 0 10px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 12px;
-          border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.12));
-          background: var(--dsw-alias-bg-layer-1, #fff); color: var(--dsw-alias-text-1, #1b1a18); }
-        .vp-btn:hover { border-color: rgba(209,88,43,.45); }
-        .vp-btn.on { background: #d1582b; border-color: #d1582b; color: #fff; }
-        .vp-btn.icon { width: 32px; padding: 0; font-size: 10px; }
-        .vp-sep { width: 1px; height: 18px; background: var(--dsw-alias-border-l1, rgba(0,0,0,.12)); margin: 0; }
+        .vp-track {
+          margin-top: 10px; width: 100%; text-align: center; min-width: 0;
+        }
+        .vp-track-title {
+          font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-style: italic;
+          font-size: 16px; line-height: 1.25; font-weight: 600;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .vp-track-artist { margin-top: 3px; font-size: 11.5px; opacity: .62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-        .vp-col { min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
-        .vp-colA { flex: 0 0 auto; width: 340px; }
-        .vp-colB { flex: 1 1 0; }
-        .vp-split {
-          flex: none; width: 8px; align-self: stretch; cursor: col-resize; border-radius: 4px;
-          background: transparent; position: relative; margin: 0 -4px;
+        .vp-transport { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 10px 0 4px; }
+        .vp-tbtn {
+          border: 0; background: transparent; color: inherit; cursor: pointer; padding: 4px; opacity: .78;
+          font-size: 15px; line-height: 1;
         }
-        .vp-split::after {
-          content: ''; position: absolute; left: 3px; top: 12%; bottom: 12%; width: 2px; border-radius: 2px;
-          background: var(--dsw-alias-border-l2, rgba(0,0,0,.08)); transition: background .15s;
+        .vp-tbtn:hover { opacity: 1; }
+        .vp-play {
+          width: 42px; height: 42px; border-radius: 50%; border: 0; cursor: pointer;
+          display: grid; place-items: center; font-size: 15px;
+          background: var(--dsw-alias-text-1, #1c1a17); color: var(--dsw-alias-bg-layer-1, #fff);
         }
-        .vp-split:hover::after, .vp-split.drag::after { background: rgba(209,88,43,.65); }
-        .vp-playlist { flex: none; margin-top: 10px; padding-top: 8px; min-height: 0; height: 138px;
-          display: flex; flex-direction: column; border-top: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08)); }
-        .vp-qhead { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; font-weight: 600;
-          color: var(--dsw-alias-text-1, #1b1a18); }
-        .vp-qhead em { font-style: normal; font-weight: 400; font-size: 11.5px; color: var(--dsw-alias-text-3, #8c8478); }
-        .vp-qlist { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 6px 0;
-          flex: 1 1 auto; min-height: 0; scrollbar-width: thin; }
-        .vp-qlist::-webkit-scrollbar { height: 6px; }
+        .vp-play.playing { background: #d1582b; color: #fff; }
+
+        .vp-speed { width: 100%; padding: 2px 2px 6px; }
+        .vp-speed-head { display: flex; align-items: baseline; justify-content: space-between; font-size: 11px; opacity: .7; }
+        .vp-speed-head b { font-family: Georgia, serif; font-style: italic; font-size: 12.5px; }
+        .vp-speed input[type="range"] {
+          width: 100%; margin: 4px 0 2px; accent-color: #d1582b; height: 3px;
+        }
+        .vp-speed-ticks { display: flex; justify-content: space-between; font-size: 10.5px; opacity: .55; }
+
+        /* section titles */
+        .vp-sec { display: flex; flex-direction: column; min-height: 0; }
+        .vp-sec + .vp-sec { margin-top: 12px; }
+        .vp-sec-head {
+          display: flex; align-items: baseline; gap: 8px; padding-bottom: 6px;
+          border-bottom: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.1));
+        }
+        .vp-sec-title {
+          font-family: Georgia, "Songti SC", "Noto Serif SC", serif;
+          font-size: 19px; font-weight: 700; letter-spacing: .01em;
+        }
+        .vp-sec-no { margin-left: auto; font-family: Georgia, serif; font-size: 11px; opacity: .45; }
+
+        /* right column */
+        .vp-side-section { display: flex; flex-direction: column; gap: 2px; }
+        .vp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; }
+        .vp-row-label { font-size: 12.5px; opacity: .82; }
+        .vp-row-value { font-family: Georgia, serif; font-style: italic; font-size: 13px; }
+        .vp-pill {
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.16)); border-radius: 8px;
+          padding: 3px 12px; font-size: 12px; background: transparent; cursor: pointer; color: inherit;
+        }
+        .vp-pill:hover { border-color: #d1582b; }
+        .vp-preview-card {
+          margin-top: 10px; border-radius: 12px; padding: 10px 12px 8px;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12));
+          background: var(--dsw-alias-bg-layer-2, #f7f4ee);
+          position: relative; overflow: hidden; min-height: 96px;
+        }
+        .vp-preview-title { display: flex; justify-content: space-between; font-size: 11px; opacity: .7; }
+        .vp-preview-hint { font-size: 10.5px; opacity: .45; }
+        .vp-preview-disc {
+          position: absolute; left: 16px; bottom: 6px; width: 62px; height: 62px; border-radius: 50%;
+          background: radial-gradient(circle at 35% 30%, #2c2c31, #111113 70%);
+          box-shadow: 0 6px 14px rgba(0,0,0,.35);
+        }
+        .vp-preview-disc::after {
+          content: ''; position: absolute; inset: 34%; border-radius: 50%; background: #d7cba8;
+          box-shadow: 0 0 0 2px rgba(0,0,0,.35);
+        }
+        .vp-preview-caption {
+          position: absolute; left: 88px; bottom: 12px; font-family: Georgia, serif;
+          font-size: 9.5px; letter-spacing: .18em; opacity: .4;
+        }
+        .vp-music-status { margin-top: 6px; display: flex; justify-content: space-between; font-size: 11px; opacity: .62; }
+        .vp-music-status b { font-weight: 500; }
+
+        /* bottom queue */
+        .vp-bottom { flex: none; display: flex; flex-direction: column; gap: 4px; padding-bottom: 4px; }
+        .vp-qhead { display: flex; align-items: baseline; gap: 10px; }
+        .vp-qhead-title { font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-style: italic; font-size: 15px; font-weight: 700; }
+        .vp-qhead-count { font-size: 11.5px; opacity: .6; }
+        .vp-qhead-grow { flex: 1 1 auto; }
+        .vp-qhead-idx { font-family: Georgia, serif; font-style: italic; font-size: 12px; opacity: .6; }
+        .vp-qnav { display: flex; gap: 4px; }
+        .vp-qnav button {
+          width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.16));
+          background: transparent; color: inherit; cursor: pointer; font-size: 11px; line-height: 1;
+        }
+        .vp-qnav button:hover { border-color: #d1582b; }
+        .vp-qlist { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 6px 0 8px; scrollbar-width: thin; }
+        .vp-qlist::-webkit-scrollbar { height: 5px; }
         .vp-qlist::-webkit-scrollbar-thumb { background: rgba(0,0,0,.18); border-radius: 3px; }
-        .vp-qcard { flex: none; width: 170px; display: flex; align-items: center; gap: 8px; padding: 6px 8px;
-          border-radius: 10px; border: 1px solid transparent; cursor: pointer; min-width: 0; }
-        .vp-qcard:hover { background: rgba(0,0,0,.04); }
-        .vp-qcard.on { background: rgba(209,88,43,.10); border-color: rgba(209,88,43,.35); }
-        .vp-qcover { width: 36px; height: 36px; flex: none; border-radius: 6px;
+        .vp-qcard {
+          flex: none; width: 204px; display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+          border-radius: 10px; border: 1px solid transparent; cursor: pointer; min-width: 0;
+        }
+        .vp-qcard:hover { background: color-mix(in srgb, var(--dsw-alias-text-1, #1c1a17) 5%, transparent); }
+        .vp-qcard.on { border-color: #d1582b; background: color-mix(in srgb, #d1582b 8%, transparent); }
+        .vp-qcover { width: 42px; height: 42px; flex: none; border-radius: 4px;
           background: #dedad2 center/cover no-repeat; }
         .vp-qtext { min-width: 0; flex: 1 1 auto; }
-        .vp-qname { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .vp-qartist { font-size: 11px; color: var(--dsw-alias-text-3, #8c8478); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .vp-qdur { flex: none; font-size: 11px; color: var(--dsw-alias-text-3, #8c8478); }
-        .vp-lyric {
-          flex: none; height: 34px; margin-top: 2px; display: flex; align-items: center; justify-content: center;
-          overflow: hidden; position: relative;
-        }
-        .vp-lyric-text {
-          max-width: 90%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-          font-size: 13px; font-weight: 500; letter-spacing: .02em;
-          color: var(--dsw-alias-text-2, #5c554b);
-          background: linear-gradient(90deg, #d1582b, #b9803a 55%, #7a6a55);
-          -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-          opacity: 0; transform: translateY(10px);
-          transition: opacity .35s ease, transform .35s ease;
-        }
-        .vp-lyric-text.on { opacity: 1; transform: translateY(0); }
-        .vp-lyric-text.swap { opacity: 0; transform: translateY(-10px); }
-        .vp-right { min-height: 0; }
+        .vp-qname { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vp-qartist { font-family: Georgia, serif; font-style: italic; font-size: 11px; opacity: .62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vp-qdur { flex: none; font-family: Georgia, serif; font-size: 11px; opacity: .55; font-variant-numeric: tabular-nums; }
+        .vp-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; flex: none; }
+        .vp-eq i { width: 2px; background: #d1582b; border-radius: 1px; animation: vpEq .9s ease-in-out infinite; }
+        .vp-eq i:nth-child(2) { animation-delay: .18s; }
+        .vp-eq i:nth-child(3) { animation-delay: .36s; }
+        @keyframes vpEq { 0%,100% { height: 3px; } 50% { height: 12px; } }
 
-        /* compact overrides for the embedded settings */
-        .vp-wrap .vw-set { max-width: none; padding: 0; gap: 0; font-size: 13px; }
-        .vp-wrap .vw-card { display: none; }
-        .vp-wrap .vw-section { margin-top: 0; }
-        .vp-wrap .vw-section-title {
-          font-size: 13.5px; font-weight: 700; color: var(--dsw-alias-text-1, #1b1a18);
-          margin: 8px 0 0; padding-bottom: 4px;
-          border-bottom: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.07));
+        /* lyrics */
+        .vp-lyric {
+          flex: none; min-height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 4px; padding: 6px 8px 10px; position: relative; overflow: hidden;
         }
-        .vp-wrap .vw-row { min-height: 28px; gap: 8px; }
-        .vp-wrap .vw-k { width: 56px; font-size: 12.5px; color: var(--dsw-alias-text-2, #5c554b); }
-        .vp-wrap .vw-btn, .vp-wrap .vw-dir { font-size: 12px; }
-        .vp-wrap .vw-btn { height: 24px; padding: 0 9px; }
-        .vp-wrap .vw-dir { height: 24px; }
-        .vp-wrap .vw-val { font-size: 12px; padding: 2px 10px; min-width: 56px; margin-left: auto; }
-        .vp-wrap .vw-switch { transform: scale(.82); transform-origin: right center; }
-        .vp-wrap .vw-thumb { width: 44px; height: 44px; }
-        .vp-wrap .vw-lib-item { width: 44px; height: 44px; }
-        .vp-wrap .vw-lib { min-height: 46px; gap: 8px; }
-        .vp-wrap .vw-gallery-wrap { padding-top: 4px; }
-        .vp-wrap .vw-gallery-empty { font-size: 11px; }
-        .vp-wrap .vw-set, .vp-wrap .vw-lib-wrap, .vp-wrap .vw-gallery-wrap, .vp-wrap .vw-row,
-        .vp-wrap .vw-section { min-width: 0; max-width: 100%; }
-        .vp-wrap .vw-gallery, .vp-wrap .vw-lib {
-          max-width: 100%; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
-          scrollbar-width: thin; padding-bottom: 8px;
+        .vp-lyric::before {
+          content: '“'; position: absolute; left: 18px; top: 0; font-family: Georgia, serif;
+          font-size: 34px; opacity: .25; color: #d1582b;
         }
-        .vp-wrap .vw-gallery::-webkit-scrollbar, .vp-wrap .vw-lib::-webkit-scrollbar { height: 6px; }
-        .vp-wrap .vw-gallery::-webkit-scrollbar-thumb, .vp-wrap .vw-lib::-webkit-scrollbar-thumb {
-          background: rgba(0,0,0,.18); border-radius: 3px;
+        .vp-lyric-main {
+          font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-style: italic;
+          font-size: 24px; line-height: 1.25; text-align: center; max-width: 92%;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+          opacity: 0; transform: translateY(14px); transition: opacity .4s ease, transform .4s ease;
         }
-        .vp-wrap .vw-gallery::-webkit-scrollbar-track, .vp-wrap .vw-lib::-webkit-scrollbar-track { background: transparent; }
-        .vp-wrap .vw-dir { min-width: 0; }
-        .vp-wrap .vw-thumb, .vp-wrap .vw-lib-item { scroll-snap-align: start; }
-        .vp-wrap .vw-gallery, .vp-wrap .vw-lib { scroll-snap-type: x proximity; }
-        .vp-wrap .vw-dir-status { display: none; }
-        .vp-wrap .vw-hint { display: none; }
-        .vp-wrap .vw-frame { height: 390px; }
+        .vp-lyric-main.on { opacity: 1; transform: translateY(0); }
+        .vp-lyric-main.swap { opacity: 0; transform: translateY(-14px); }
+        .vp-lyric-sub {
+          font-size: 12.5px; opacity: 0; transform: translateY(8px);
+          transition: opacity .4s ease .05s, transform .4s ease .05s; max-width: 92%;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .vp-lyric-sub.on { opacity: .7; transform: translateY(0); }
+        .vp-lyric-sub.swap { opacity: 0; transform: translateY(-8px); }
+
+        /* embedded settings tweaks */
+        .vp-mid .vw-set, .vp-side .vw-set { max-width: none; padding: 0; gap: 0; }
+        .vp-mid .vw-card, .vp-side .vw-card { display: none; }
+        .vp-mid .vw-section, .vp-side .vw-section { margin: 0; }
+        .vp-mid .vw-section-title, .vp-side .vw-section-title { display: none; }
+        .vp-mid .vw-row, .vp-side .vw-row { min-height: 32px; gap: 8px; justify-content: space-between; }
+        .vp-mid .vw-k, .vp-side .vw-k { width: auto; font-size: 12.5px; opacity: .82; }
+        .vp-mid .vw-btn, .vp-side .vw-btn { height: 26px; padding: 0 10px; font-size: 12px; }
+        .vp-mid .vw-btn-ghost, .vp-side .vw-btn-ghost { border-color: transparent; padding: 0 4px; }
+        .vp-mid .vw-dir, .vp-side .vw-dir { height: 24px; font-size: 11.5px; }
+        .vp-mid .vw-val, .vp-side .vw-val { margin-left: auto; font-size: 12px; }
+        .vp-mid .vw-switch, .vp-side .vw-switch { transform: scale(.88); transform-origin: right center; }
+        .vp-mid .vw-thumb, .vp-mid .vw-lib-item { width: 52px; height: 52px; border-radius: 8px; }
+        .vp-mid .vw-gallery, .vp-mid .vw-lib { gap: 8px; min-height: 56px; }
+        .vp-mid .vw-gallery-empty { font-size: 11px; }
+        .vp-mid .vw-dir-status { display: none; }
+        .vp-mid .vw-gallery-wrap, .vp-mid .vw-lib-wrap { padding-top: 2px; }
+        .vp-mid .vw-range { height: 3px; }
       `;
       return panelCssCache;
     }
-    function ensurePanelCss() {
+
+    function ensurePanelCssApplied() {
       const css = panelCssText();
       let el = document.getElementById('vw-panel-css');
       if (!el) {
@@ -2057,17 +2143,18 @@ window.__ModuleLoader__.load({
         el.id = 'vw-panel-css';
         document.head.append(el);
       }
+      el.dataset.v = '5';
       if (el.textContent !== css) el.textContent = css;
       return css;
+    }
+
+    function vinylPlayer() {
+      try { return (typeof window !== 'undefined' && window.__dshMusicPlayer) || null; } catch { return null; }
     }
 
     function panelAudio() {
       const list = [...document.querySelectorAll('audio')];
       return list.find((audio) => /\/music\/stream/.test(audio.currentSrc || audio.src || '')) || list[0] || null;
-    }
-
-    function vinylPlayer() {
-      try { return (typeof window !== 'undefined' && window.__dshMusicPlayer) || null; } catch { return null; }
     }
 
     function panelTogglePlay() {
@@ -2086,307 +2173,214 @@ window.__ModuleLoader__.load({
       }
       const list = [...document.querySelectorAll('button, [role="button"]')];
       const label = dir > 0 ? '下一首' : '上一首';
-      const btn = list.find((b) => {
-        const text = `${b.getAttribute('aria-label') || ''} ${b.getAttribute('title') || ''}`;
-        return text.includes(label);
-      }) || document.querySelector(dir > 0 ? '.mpv3-next' : '.mpv3-prev');
+      const btn = list.find((b) => `${b.getAttribute('aria-label') || ''} ${b.getAttribute('title') || ''}`.includes(label));
       if (btn) btn.click();
     }
 
     function mountPanelPage(root) {
-      ensurePanelCss();
       ensureSettingsCss();
+      const css = ensurePanelCssApplied();
       root.innerHTML = '';
       const wrap = document.createElement('div');
       wrap.className = 'vp-wrap';
       wrap.innerHTML = `
-        <div class="vp-head"><h2>唱片</h2><span>与悬浮唱片双向同步</span></div>
-        <div class="vp-cols">
-          <div class="vp-left">
-            <div class="vp-stage">
-              <div class="vp-disc"><div class="vp-grooves"></div><div class="vp-sheen"></div></div>
-              <div class="vp-label"><img alt="" /></div>
-              <div class="vp-spindle"></div>
-              <div class="vp-arm lift"></div>
-            </div>
-            <div class="vp-meta">
-              <div class="vp-title">未在播放</div>
-              <div class="vp-artist"></div>
-            </div>
-            <div class="vp-controls">
-              <button class="vp-btn icon" data-act="prev" title="上一首">◀◀</button>
-              <button class="vp-btn" data-act="play">播放 / 暂停</button>
-              <button class="vp-btn icon" data-act="next" title="下一首">▶▶</button>
-            </div>
-            <div class="vp-controls row2">
-              <button class="vp-btn" data-speed="33">33⅓</button>
-              <button class="vp-btn" data-speed="45">45</button>
-              <button class="vp-btn" data-speed="78">78</button>
+        <div class="vp-head">
+          <span class="vp-logo"><i></i></span>
+          <h2 class="vp-title-main">唱片</h2>
+        </div>
+        <div class="vp-grid">
+          <div class="vp-col">
+            <div class="vp-player">
+              <div class="vp-eyebrow">Now Playing</div>
+              <div class="vp-stage">
+                <div class="vp-disc"><div class="vp-grooves"></div><div class="vp-sheen"></div></div>
+                <div class="vp-label"><img alt="" /></div>
+                <div class="vp-spindle"></div>
+                <div class="vp-arm lift"></div>
+                <div class="vp-turntable-note">DIRECT DRIVE</div>
+              </div>
+              <div class="vp-track">
+                <div class="vp-track-title">未在播放</div>
+                <div class="vp-track-artist"></div>
+              </div>
+              <div class="vp-transport">
+                <button class="vp-tbtn" data-act="prev" title="上一首">◀◀</button>
+                <button class="vp-play" data-act="play" title="播放 / 暂停">▶</button>
+                <button class="vp-tbtn" data-act="next" title="下一首">▶▶</button>
+              </div>
+              <div class="vp-speed">
+                <div class="vp-speed-head"><span>转速</span><b class="vp-rpm">33⅓ RPM</b></div>
+                <input type="range" min="0" max="2" step="1" value="0" />
+                <div class="vp-speed-ticks"><span>33⅓</span><span>45</span><span>78</span></div>
+              </div>
             </div>
           </div>
-          <div class="vp-split" data-split="left" title="拖动调整宽度"></div>
-          <div class="vp-col vp-colA"></div>
-          <div class="vp-split" data-split="mid" title="拖动调整宽度"></div>
-          <div class="vp-col vp-colB"></div>
+          <div class="vp-col vp-mid"></div>
+          <div class="vp-col vp-side">
+            <div class="vp-side-section vp-side-rows"></div>
+            <div class="vp-preview-card">
+              <div class="vp-preview-title"><span>悬浮窗预览</span><span class="vp-preview-hint">拖动定位 · 滚轮缩放</span></div>
+              <div class="vp-preview-disc"></div>
+              <div class="vp-preview-caption">VINYL / MINI</div>
+            </div>
+            <div class="vp-music-status"><span>● 音乐台</span><b class="vp-music-ver">—</b></div>
+          </div>
         </div>
-        <div class="vp-playlist" style="display:flex;flex-direction:column;padding-top:8px;margin-top:10px;min-height:0;height:138px;border-top:1px solid rgba(0,0,0,.08)">
-          <div class="vp-qhead">播放队列 <em class="vp-qcount">0 首</em></div>
-          <div class="vp-qlist" style="display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:6px 0;flex:1 1 auto;min-height:0"></div>
-        </div>
-        <div class="vp-lyric"><span class="vp-lyric-text"></span></div>`;
-      const localStyle = document.createElement('style');
-      localStyle.id = 'vw-panel-css-local';
-      localStyle.textContent = panelCssText();
-      wrap.prepend(localStyle);
+        <div class="vp-bottom">
+          <div class="vp-qhead">
+            <span class="vp-qhead-title">播放队列</span>
+            <span class="vp-qhead-count"></span>
+            <span class="vp-qhead-grow"></span>
+            <span class="vp-qhead-idx">0 / 0</span>
+            <span class="vp-qnav"><button data-qnav="-1" title="上一段">‹</button><button data-qnav="1" title="下一段">›</button></span>
+          </div>
+          <div class="vp-qlist"></div>
+          <div class="vp-lyric">
+            <div class="vp-lyric-main"></div>
+            <div class="vp-lyric-sub"></div>
+          </div>
+        </div>`;
       root.append(wrap);
 
       const stage = wrap.querySelector('.vp-stage');
       const disc = wrap.querySelector('.vp-disc');
       const labelImg = wrap.querySelector('.vp-label img');
       const arm = wrap.querySelector('.vp-arm');
-      const titleEl = wrap.querySelector('.vp-title');
-      const artistEl = wrap.querySelector('.vp-artist');
-
-      const read = (key, fallback) => {
-        try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
-      };
-
-      const refresh = () => {
-        const audio = panelAudio();
-        const isPlaying = Boolean(audio && !audio.paused);
-        disc.classList.toggle('spin', isPlaying);
-        arm.classList.toggle('lift', !isPlaying);
-
-        const speed = read('dsh-vinyl-widget:speed', '33');
-        disc.style.setProperty('--vp-spin', (SPEED_PRESETS[speed] || 2.4) + 's');
-        wrap.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', b.dataset.speed === speed));
-
-        const styleName = read('dsh-vinyl-widget:style', 'vinyl');
-        stage.className = 'vp-stage style-' + styleName;
-        const discImg = read('dsh-vinyl-widget:disc', '');
-        const bg = discImg ? 'url("' + discImg + '")' : '';
-        if (disc.dataset.bg !== bg) {
-          disc.dataset.bg = bg;
-          disc.style.backgroundImage = bg;
-          disc.style.backgroundSize = 'cover';
-          disc.style.backgroundPosition = 'center';
-        }
-        stage.classList.toggle('has-disc', Boolean(discImg));
-        stage.classList.toggle('no-arm', read('dsh-vinyl-widget:arm', '1') === '0');
-
-        const cover = read('dsh-vinyl-widget:label', '');
-        if (cover && labelImg.dataset.src !== cover) {
-          labelImg.dataset.src = cover;
-          labelImg.src = cover;
-          labelImg.style.display = 'block';
-        } else if (!cover && labelImg.dataset.src) {
-          labelImg.dataset.src = '';
-          labelImg.removeAttribute('src');
-          labelImg.style.display = 'none';
-        }
-        stage.classList.toggle('has-cover', Boolean(cover));
-
-        const meta = navigator.mediaSession && navigator.mediaSession.metadata;
-        titleEl.textContent = (meta && meta.title) || '未在播放';
-        artistEl.textContent = (meta && meta.artist) || '';
-      };
-
-      wrap.addEventListener('click', (ev) => {
-        const btn = ev.target.closest('button');
-        if (!btn) return;
-        if (btn.dataset.act === 'play') { panelTogglePlay(); setTimeout(refresh, 60); return; }
-        if (btn.dataset.act === 'prev') { panelSkip(-1); setTimeout(refresh, 250); return; }
-        if (btn.dataset.act === 'next') { panelSkip(1); setTimeout(refresh, 250); return; }
-        if (btn.dataset.speed) {
-          localStorage.setItem('dsh-vinyl-widget:speed', btn.dataset.speed);
-          window.dispatchEvent(new CustomEvent('dsh-vinyl:config'));
-          refresh();
-        }
-      });
-
-      /* mount the full settings tree, then split its sections into two columns */
-      const leftCol = wrap.querySelector('.vp-left');
-      const colAEl = wrap.querySelector('.vp-colA');
-      const MIN_LEFT = 240, MAX_LEFT = 460, MIN_A = 250, MAX_A = 520;
-      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-      const loadCols = () => {
-        try {
-          const raw = JSON.parse(localStorage.getItem('dsh-vinyl-widget:panelCols') || 'null');
-          if (raw && Number.isFinite(raw.left)) leftCol.style.width = clamp(raw.left, MIN_LEFT, MAX_LEFT) + 'px';
-          if (raw && Number.isFinite(raw.mid)) colAEl.style.width = clamp(raw.mid, MIN_A, MAX_A) + 'px';
-        } catch { /* ignore */ }
-      };
-      const saveCols = () => {
-        try {
-          localStorage.setItem('dsh-vinyl-widget:panelCols', JSON.stringify({
-            left: parseInt(leftCol.style.width, 10) || 300,
-            mid: parseInt(colAEl.style.width, 10) || 340,
-          }));
-        } catch { /* ignore */ }
-      };
-      loadCols();
-
-      let drag = null;
-      wrap.querySelectorAll('.vp-split').forEach((handle) => {
-        handle.addEventListener('pointerdown', (ev) => {
-          ev.preventDefault();
-          drag = {
-            side: handle.dataset.split,
-            startX: ev.clientX,
-            left: leftCol.getBoundingClientRect().width,
-            mid: colAEl.getBoundingClientRect().width,
-            handle,
-          };
-          handle.classList.add('drag');
-          handle.setPointerCapture?.(ev.pointerId);
-        });
-        const onMove = (ev) => {
-          if (!drag) return;
-          const dx = ev.clientX - drag.startX;
-          if (drag.side === 'left') {
-            leftCol.style.width = clamp(drag.left + dx, MIN_LEFT, MAX_LEFT) + 'px';
-          } else {
-            colAEl.style.width = clamp(drag.mid + dx, MIN_A, MAX_A) + 'px';
-          }
-        };
-        const onUp = () => {
-          if (!drag) return;
-          drag.handle.classList.remove('drag');
-          drag = null;
-          saveCols();
-        };
-        handle.addEventListener('pointermove', onMove);
-        handle.addEventListener('pointerup', onUp);
-        handle.addEventListener('pointercancel', onUp);
-      });
-
+      const titleEl = wrap.querySelector('.vp-track-title');
+      const artistEl = wrap.querySelector('.vp-track-artist');
+      const playBtn = wrap.querySelector('.vp-play');
+      const rpmEl = wrap.querySelector('.vp-rpm');
+      const speedInput = wrap.querySelector('.vp-speed input');
       const qlist = wrap.querySelector('.vp-qlist');
-      const qcount = wrap.querySelector('.vp-qcount');
-      let queueSig = '';
-      let queueTracks = [];
+      const qcount = wrap.querySelector('.vp-qhead-count');
+      const qidx = wrap.querySelector('.vp-qhead-idx');
+      const musicVer = wrap.querySelector('.vp-music-ver');
+      const lyricMain = wrap.querySelector('.vp-lyric-main');
+      const lyricSub = wrap.querySelector('.vp-lyric-sub');
 
-      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-      const queueRows = () => [...document.querySelectorAll('.mpv3-queue-row, .mp-queue-row')];
+      /* ── 把设置树拆进中栏/右栏 ── */
+      const settingsHost = document.createElement('div');
+      settingsHost.className = 'vw-set';
+      const disposeSettings = mountSettings(settingsHost);
+      const sections = [...settingsHost.querySelectorAll(':scope > .vw-section')];
+      const byTitle = (title) => sections.find((sec) => (sec.querySelector('.vw-section-title')?.textContent || '').trim() === title);
+      const mid = wrap.querySelector('.vp-mid');
+      const sideRows = wrap.querySelector('.vp-side-rows');
 
-      const ensureQueueOpen = async () => {
-        if (queueRows().length) return true;
-        const inPanel = (node) => node.closest('[class*="mp-"]') !== null;
-        const candidates = [
-          document.querySelector('button.mpv3-queue-btn'),
-          document.querySelector('.mp-cap-queue button'),
-          document.querySelector('.mp-cap-queue'),
-          ...[...document.querySelectorAll('button, [role="button"]')].filter((b) => inPanel(b)
-            && /队列|播放列表|playlist/i.test((b.getAttribute('title') || '') + (b.getAttribute('aria-label') || '') + (b.textContent || '').trim().slice(0, 8))),
-        ].filter(Boolean);
-        for (const btn of candidates) {
-          try { btn.click(); } catch { /* ignore */ }
-          for (let i = 0; i < 10; i += 1) {
-            await sleep(100);
-            if (queueRows().length) return true;
-          }
-        }
-        return queueRows().length > 0;
+      const makeSec = (title, no) => {
+        const box = document.createElement('div');
+        box.className = 'vp-sec';
+        const head = document.createElement('div');
+        head.className = 'vp-sec-head';
+        const t = document.createElement('span');
+        t.className = 'vp-sec-title';
+        t.textContent = title;
+        const n = document.createElement('span');
+        n.className = 'vp-sec-no';
+        n.textContent = no;
+        head.append(t, n);
+        const body = document.createElement('div');
+        box.append(head, body);
+        return { box, body };
       };
 
-      const rowTitle = (row) => (row.textContent || '').replace(/\s+/g, ' ').trim();
-      const findRow = (title) => {
-        if (!title) return null;
-        const needle = String(title).toLowerCase();
-        return queueRows().find((row) => rowTitle(row).toLowerCase().includes(needle)) || null;
+      const styleSec = makeSec('样式', '01');
+      const coverSec = makeSec('封面', '02');
+      const s1 = byTitle('样式');
+      const s2 = byTitle('封面');
+      if (s1) styleSec.body.append(s1);
+      if (s2) coverSec.body.append(s2);
+      mid.append(styleSec.box, coverSec.box);
+
+      const sideSec = makeSec('悬浮窗', '03');
+      const sEnable = byTitle('启用');
+      const sSize = byTitle('大小');
+      const sArm = byTitle('唱臂');
+      const sPos = byTitle('位置');
+      const renameRow = (row, label) => {
+        const k = row && row.querySelector('.vw-k');
+        if (k) k.textContent = label;
+      };
+      if (sEnable) {
+        const rows = [...sEnable.querySelectorAll('.vw-row')];
+        rows.forEach((row) => {
+          const label = (row.querySelector('.vw-k')?.textContent || '').trim();
+          if (label === '在界面显示') renameRow(row, '显示悬浮窗');
+          else if (label === '播放控制') renameRow(row, '播放');
+          else if (label === '歌词') renameRow(row, '显示歌词');
+          else if (label === '音乐台') { row.remove(); return; }
+          sideSec.body.append(row);
+        });
+      }
+      if (sSize) {
+        const rows = [...sSize.querySelectorAll('.vw-row')];
+        rows.forEach((row) => { renameRow(row, '唱片大小'); sideSec.body.append(row); });
+      }
+      if (sArm) {
+        const rows = [...sArm.querySelectorAll('.vw-row')];
+        rows.forEach((row) => { renameRow(row, '显示唱臂'); sideSec.body.append(row); });
+      }
+      if (sPos) {
+        const rows = [...sPos.querySelectorAll('.vw-row')];
+        rows.forEach((row) => { renameRow(row, '窗口位置'); sideSec.body.append(row); });
+      }
+      sideRows.append(sideSec.box);
+
+      const renameButton = (which, from, to) => {
+        const map = {
+          '从本地上传': '上传',
+          '选择封面图': '选择',
+          '选择本地图片': '选择',
+          '默认封面': '默认',
+        };
+        wrap.querySelectorAll('button').forEach((btn) => {
+          const text = (btn.textContent || '').trim();
+          if (map[text]) btn.textContent = map[text];
+        });
+      };
+      renameButton();
+
+      const playRow = [...sideSec.body.querySelectorAll('.vw-row')]
+        .find((row) => (row.querySelector('.vw-k')?.textContent || '').trim() === '播放');
+      const playRowBtn = playRow ? playRow.querySelector('button') : null;
+
+      /* 播放按钮文案跟随状态 */
+      const syncPlayLabel = (playing) => {
+        playBtn.textContent = playing ? '❚❚' : '▶';
+        playBtn.classList.toggle('playing', Boolean(playing));
       };
 
-      const switchTo = async (index) => {
-        const p = vinylPlayer();
-        try {
-          if (p && typeof p.getSnapshot === 'function' && typeof p.select === 'function') {
-            const snap = p.getSnapshot();
-            const queue = snap && Array.isArray(snap.queue) ? snap.queue : null;
-            if (queue && queue[index]) { p.select(queue, index); return; }
-          }
-        } catch { /* fall through to DOM */ }
-        const target = queueTracks[index];
-        if (!target) return;
-        await ensureQueueOpen();
-        let row = findRow(target.title);
-        if (!row) {
-          const list = document.querySelector('.mpv3-queue-list, .mp-queue-list');
-          if (list) {
-            list.scrollTop = Math.max(0, (list.scrollHeight * index) / Math.max(1, queueTracks.length) - list.clientHeight / 2);
-            await sleep(220);
-          }
-          row = findRow(target.title);
-        }
-        if (!row) {
-          const rows = queueRows();
-          if (rows.length === 1) { rows[0].click(); return; }
-          return;
-        }
-        row.click();
-        await sleep(250);
-        const again = findRow(target.title);
-        if (again) again.click();
-      };
-
-      const loadQueue = async () => {
-        try {
-          const res = await fetch('/music/state', { cache: 'no-store' });
-          const json = await res.json();
-          const state = json && json.state ? json.state : null;
-          const queue = state && Array.isArray(state.queue) ? state.queue : [];
-          const index = state && Number.isFinite(state.index) ? state.index : -1;
-          queueTracks = queue;
-          void loadLyricFor(queue[index]);
-          const sig = queue.map((t) => (t && (t.title || t.path || '')) + '|' + (t && t.artist ? t.artist : '')).join('~') + '#' + index;
-          if (sig === queueSig) return;
-          queueSig = sig;
-          qcount.textContent = queue.length + ' 首';
-          qlist.textContent = '';
-          queue.forEach((track, i) => {
-            const card = document.createElement('div');
-            card.className = 'vp-qcard' + (i === index ? ' on' : '');
-            const cover = document.createElement('div');
-            cover.className = 'vp-qcover';
-            if (track && track.coverUrl) cover.style.backgroundImage = 'url("' + track.coverUrl + '")';
-            const text = document.createElement('div');
-            text.className = 'vp-qtext';
-            const name = document.createElement('div');
-            name.className = 'vp-qname';
-            name.textContent = (track && (track.title || track.path)) || '未知曲目';
-            const artist = document.createElement('div');
-            artist.className = 'vp-qartist';
-            artist.textContent = (track && track.artist) || '';
-            text.append(name, artist);
-            const dur = document.createElement('div');
-            dur.className = 'vp-qdur';
-            const secs = Math.round(Number(track && track.durationSec) || 0);
-            dur.textContent = secs ? Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : '';
-            card.append(cover, text, dur);
-            card.addEventListener('click', () => switchTo(i));
-            qlist.append(card);
-          });
-        } catch { /* panel offline */ }
-      };
-
-      const lyricEl = wrap.querySelector('.vp-lyric-text');
+      /* ── 歌词（API 优先，DOM 兜底） ── */
       let lyricText = '';
-      let lyricTimer = null;
+      let lyricAnim = null;
       const setLyric = (text) => {
         if (text === lyricText) return;
         lyricText = text;
         if (!text) {
-          lyricEl.classList.remove('on', 'swap');
-          lyricEl.textContent = '';
+          lyricMain.classList.remove('on', 'swap');
+          lyricSub.classList.remove('on', 'swap');
+          lyricMain.textContent = '';
+          lyricSub.textContent = '';
           return;
         }
-        lyricEl.classList.add('swap');
-        lyricEl.classList.remove('on');
-        if (lyricTimer) clearTimeout(lyricTimer);
-        lyricTimer = setTimeout(() => {
-          lyricEl.textContent = text;
-          lyricEl.classList.remove('swap');
-          requestAnimationFrame(() => lyricEl.classList.add('on'));
+        const parts = text.split(' · ');
+        lyricMain.classList.add('swap');
+        lyricSub.classList.add('swap');
+        lyricMain.classList.remove('on');
+        lyricSub.classList.remove('on');
+        if (lyricAnim) clearTimeout(lyricAnim);
+        lyricAnim = setTimeout(() => {
+          lyricMain.textContent = parts[0] || '';
+          lyricSub.textContent = parts.slice(1).join(' · ');
+          lyricMain.classList.remove('swap');
+          lyricSub.classList.remove('swap');
+          requestAnimationFrame(() => {
+            lyricMain.classList.add('on');
+            if (lyricSub.textContent) lyricSub.classList.add('on');
+          });
         }, 180);
       };
+
       const parseLrc = (raw) => {
         const out = [];
         if (typeof raw !== 'string' || !raw) return out;
@@ -2422,8 +2416,7 @@ window.__ModuleLoader__.load({
         try {
           const res = await fetch('/music/lyrics/fetch?id=' + encodeURIComponent(track.onlineId), { cache: 'no-store' });
           const json = await res.json();
-          const lrc = json && json.ok ? (json.lrc || '') : '';
-          lyricState.lines = parseLrc(lrc);
+          lyricState.lines = parseLrc(json && json.ok ? (json.lrc || '') : '');
           if (!lyricState.lines.length) setLyric('');
         } catch {
           lyricState.lines = [];
@@ -2458,43 +2451,173 @@ window.__ModuleLoader__.load({
         }
         setLyric(current ? current.text : '');
       };
-      const lyricTimerId = setInterval(lyricTick, 250);
 
-      const settingsHost = document.createElement('div');
-      settingsHost.className = 'vw-set';
-      const disposeSettings = mountSettings(settingsHost);
-      const colA = wrap.querySelector('.vp-colA');
-      const colB = wrap.querySelector('.vp-colB');
-      const sections = [...settingsHost.querySelectorAll(':scope > .vw-section')];
-      const byTitle = (title) => sections.find((sec) => (sec.querySelector('.vw-section-title')?.textContent || '').trim() === title);
-      const groupA = ['样式', '封面'];
-      const groupB = ['启用', '大小', '唱臂', '位置'];
-      for (const title of groupA) {
-        const sec = byTitle(title);
-        if (sec) colA.append(sec);
-      }
-      for (const title of groupB) {
-        const sec = byTitle(title);
-        if (sec) colB.append(sec);
-      }
-      for (const leftover of sections) {
-        if (!leftover.isConnected) colB.append(leftover);
-      }
+      /* ── 队列 ── */
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const queueRows = () => [...document.querySelectorAll('.mpv3-queue-row, .mp-queue-row')];
+      let queueSig = '';
+      let queueTracks = [];
+      let queueIndex = -1;
+
+      const switchTo = async (index) => {
+        const p = vinylPlayer();
+        try {
+          if (p && typeof p.getSnapshot === 'function' && typeof p.select === 'function') {
+            const snap = p.getSnapshot();
+            const queue = snap && Array.isArray(snap.queue) ? snap.queue : null;
+            if (queue && queue[index]) { p.select(queue, index); return; }
+          }
+        } catch { /* fall through */ }
+      };
+
+      const fmtDur = (sec) => {
+        const n = Math.round(Number(sec) || 0);
+        return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+      };
+
+      const loadQueue = async () => {
+        try {
+          const res = await fetch('/music/state', { cache: 'no-store' });
+          const json = await res.json();
+          const state = json && json.state ? json.state : null;
+          const queue = state && Array.isArray(state.queue) ? state.queue : [];
+          const index = state && Number.isFinite(state.index) ? state.index : -1;
+          queueTracks = queue;
+          queueIndex = index;
+          void loadLyricFor(queue[index]);
+          const sig = queue.map((t) => (t && (t.title || t.path || '')) + '|' + (t && t.artist ? t.artist : '')).join('~') + '#' + index;
+          if (sig === queueSig) return;
+          queueSig = sig;
+          qcount.textContent = queue.length + ' 首';
+          qidx.textContent = (index >= 0 ? index + 1 : 0) + ' / ' + queue.length;
+          qlist.textContent = '';
+          queue.forEach((track, i) => {
+            const card = document.createElement('div');
+            card.className = 'vp-qcard' + (i === index ? ' on' : '');
+            const cover = document.createElement('div');
+            cover.className = 'vp-qcover';
+            if (track && track.coverUrl) cover.style.backgroundImage = 'url("' + track.coverUrl + '")';
+            const text = document.createElement('div');
+            text.className = 'vp-qtext';
+            const name = document.createElement('div');
+            name.className = 'vp-qname';
+            name.textContent = (track && (track.title || track.path)) || '未知曲目';
+            const artist = document.createElement('div');
+            artist.className = 'vp-qartist';
+            artist.textContent = (track && track.artist) || '';
+            text.append(name, artist);
+            const dur = document.createElement('div');
+            dur.className = 'vp-qdur';
+            dur.textContent = fmtDur(track && track.durationSec);
+            card.append(cover, text);
+            if (i === index) {
+              const eq = document.createElement('span');
+              eq.className = 'vp-eq';
+              eq.innerHTML = '<i></i><i></i><i></i>';
+              card.append(eq);
+            }
+            card.append(dur);
+            card.addEventListener('click', () => switchTo(i));
+            qlist.append(card);
+          });
+        } catch { /* panel offline */ }
+      };
+
+      wrap.querySelectorAll('[data-qnav]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const dir = Number(btn.dataset.qnav) || 1;
+          qlist.scrollBy({ left: dir * 460, behavior: 'smooth' });
+        });
+      });
+
+      /* ── 主刷新 ── */
+      const refresh = () => {
+        const p = vinylPlayer();
+        let playing = false;
+        try {
+          if (p && typeof p.getSnapshot === 'function') playing = Boolean(p.getSnapshot().playing);
+        } catch { /* ignore */ }
+        if (!p) { const audio = panelAudio(); playing = Boolean(audio && !audio.paused); }
+        disc.classList.toggle('spin', playing);
+        arm.classList.toggle('lift', !playing);
+        syncPlayLabel(playing);
+        if (playRowBtn) playRowBtn.textContent = playing ? '暂停播放' : '播放';
+
+        const speed = (() => { try { return localStorage.getItem('dsh-vinyl-widget:speed') || '33'; } catch { return '33'; } })();
+        const speedIdx = Math.max(0, SPEED_ORDER.indexOf(SPEED_PRESETS[speed] ? speed : '33'));
+        if (Number(speedInput.value) !== speedIdx) speedInput.value = String(speedIdx);
+        rpmEl.textContent = SPEED_ORDER[speedIdx] + (speedIdx === 0 ? '⅓' : '') + ' RPM';
+        disc.style.setProperty('--vp-spin', (SPEED_PRESETS[SPEED_ORDER[speedIdx]] || 2.4) + 's');
+
+        const styleName = (() => { try { return localStorage.getItem('dsh-vinyl-widget:style') || 'vinyl'; } catch { return 'vinyl'; } })();
+        stage.className = 'vp-stage style-' + styleName;
+        const discImg = (() => { try { return localStorage.getItem('dsh-vinyl-widget:disc') || ''; } catch { return ''; } })();
+        const bg = discImg ? 'url("' + discImg + '")' : '';
+        if (disc.dataset.bg !== bg) {
+          disc.dataset.bg = bg;
+          disc.style.backgroundImage = bg;
+          disc.style.backgroundSize = 'cover';
+          disc.style.backgroundPosition = 'center';
+        }
+        stage.classList.toggle('has-disc', Boolean(discImg));
+        stage.classList.toggle('no-arm', (() => { try { return localStorage.getItem('dsh-vinyl-widget:arm') === '0'; } catch { return false; } })());
+
+        const cover = (() => { try { return localStorage.getItem('dsh-vinyl-widget:label') || ''; } catch { return ''; } })();
+        if (cover && labelImg.dataset.src !== cover) {
+          labelImg.dataset.src = cover;
+          labelImg.src = cover;
+          labelImg.style.display = 'block';
+        } else if (!cover && labelImg.dataset.src) {
+          labelImg.dataset.src = '';
+          labelImg.removeAttribute('src');
+          labelImg.style.display = 'none';
+        }
+        stage.classList.toggle('has-cover', Boolean(cover));
+
+        const meta = navigator.mediaSession && navigator.mediaSession.metadata;
+        titleEl.textContent = (meta && meta.title) || '未在播放';
+        artistEl.textContent = (meta && meta.artist) || '';
+      };
+
+      speedInput.addEventListener('input', () => {
+        const key = SPEED_ORDER[Number(speedInput.value)] || '33';
+        try { localStorage.setItem('dsh-vinyl-widget:speed', key); } catch { /* ignore */ }
+        window.dispatchEvent(new CustomEvent('dsh-vinyl:config'));
+        refresh();
+      });
+
+      wrap.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('button');
+        if (!btn) return;
+        if (btn.dataset.act === 'play') { panelTogglePlay(); setTimeout(refresh, 80); return; }
+        if (btn.dataset.act === 'prev') { panelSkip(-1); setTimeout(refresh, 300); return; }
+        if (btn.dataset.act === 'next') { panelSkip(1); setTimeout(refresh, 300); }
+      });
+
+      /* 音乐台版本 */
+      const loadVersion = async () => {
+        try {
+          const res = await fetch('/vinyl-widget/music-version', { cache: 'no-store' });
+          const json = await res.json();
+          musicVer.textContent = json && json.ok ? 'v' + json.version + ' · 接口 ✓' : '未连接';
+        } catch { musicVer.textContent = '未连接'; }
+      };
 
       window.addEventListener('dsh-vinyl:config', refresh);
       const audioRefresh = () => refresh();
       for (const evt of ['play', 'pause', 'ended', 'loadedmetadata', 'seeking']) {
         document.addEventListener(evt, audioRefresh, true);
       }
-      const timer = setInterval(refresh, 250);
+      const timer = setInterval(refresh, 300);
       const queueTimer = setInterval(loadQueue, 1200);
+      const lyricTimer = setInterval(lyricTick, 250);
       void loadQueue();
+      void loadVersion();
       refresh();
       return () => {
         clearInterval(timer);
         clearInterval(queueTimer);
-        clearInterval(lyricTimerId);
-        if (lyricTimer) clearTimeout(lyricTimer);
+        clearInterval(lyricTimer);
         window.removeEventListener('dsh-vinyl:config', refresh);
         for (const evt of ['play', 'pause', 'ended', 'loadedmetadata', 'seeking']) {
           document.removeEventListener(evt, audioRefresh, true);
