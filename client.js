@@ -2277,6 +2277,21 @@ window.__ModuleLoader__.load({
           border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); background: transparent; color: inherit; opacity: .7;
         }
         .vp-panel-clear:hover { border-color: #d1582b; color: #d1582b; opacity: 1; }
+        .vp-queue-restore {
+          margin-left: 6px; height: 18px; padding: 0 6px; border-radius: 999px; cursor: pointer;
+          font: inherit; font-size: 10.5px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14));
+          background: transparent; color: inherit; opacity: .7;
+        }
+        .vp-queue-restore:hover { border-color: #d1582b; color: #d1582b; opacity: 1; }
+        .vp-panel-card { position: relative; }
+        .vp-panel-card .vp-card-x {
+          position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.18)); background: var(--dsw-alias-bg-layer-1, #fdfcf9);
+          color: inherit; font-size: 12px; line-height: 1; cursor: pointer; display: none; align-items: center; justify-content: center;
+        }
+        .vp-panel-card:hover .vp-card-x { display: flex; }
+        .vp-panel-card.dragging { opacity: .45; }
+        .vp-panel-card.drag-over { outline: 2px solid #d1582b; outline-offset: 1px; }
         .vp-panel-icon { color: #d1582b; font-size: 15px; margin-right: 2px; }
         .vp-note {
           position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
@@ -2538,7 +2553,7 @@ window.__ModuleLoader__.load({
         .vp-qrow-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
         .vp-qrow-label { flex: none; width: 56px; font-size: 12px; opacity: .65; }
         .vp-qrow-cards { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; flex: 1 1 auto; min-width: 0; }
-        .vp-qrow-cards .vp-qcard { width: 228px; padding: 5px 8px; }
+        .vp-qrow-cards .vp-qcard { width: 228px; padding: 5px 8px; position: relative; }
         .vp-qrow-cards .vp-qcover { width: 44px; height: 44px; }
         .vp-qrow-cards .vp-qname { font-size: 13px; }
         .vp-qrow-cards .vp-qartist { font-size: 11px; }
@@ -3383,6 +3398,7 @@ window.__ModuleLoader__.load({
         showPageNote('已清空音乐台队列');
       };
 
+      let panelDragFrom = -1;
       const renderPanelList = () => {
         if (!panelList) return;
         panelList.textContent = '';
@@ -3400,7 +3416,43 @@ window.__ModuleLoader__.load({
         }
         tracks.forEach((track, i) => {
           const card = document.createElement('div');
-          card.className = 'vp-qcard' + (i === index ? ' on' : '');
+          card.className = 'vp-qcard vp-panel-card' + (i === index ? ' on' : '');
+          card.draggable = true;
+          card.dataset.index = String(i);
+          card.addEventListener('dragstart', (ev) => {
+            panelDragFrom = i;
+            card.classList.add('dragging');
+            try { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', String(i)); } catch { /* ignore */ }
+          });
+          card.addEventListener('dragend', () => {
+            card.classList.remove('dragging');
+            panelList.querySelectorAll('.vp-panel-card.drag-over').forEach((n) => n.classList.remove('drag-over'));
+          });
+          card.addEventListener('dragover', (ev) => { ev.preventDefault(); card.classList.add('drag-over'); });
+          card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+          card.addEventListener('drop', (ev) => {
+            ev.preventDefault();
+            card.classList.remove('drag-over');
+            const from = panelDragFrom;
+            const to = Number(card.dataset.index);
+            panelDragFrom = -1;
+            if (!Number.isInteger(from) || from < 0 || from === to) return;
+            const p = vinylPlayer();
+            if (p && typeof p.moveQueue === 'function') { try { p.moveQueue(from, to); } catch { /* ignore */ } }
+            setTimeout(() => { void loadQueue(); renderPanelList(); }, 200);
+          });
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'vp-card-x';
+          removeBtn.title = '从队列移除';
+          removeBtn.textContent = '×';
+          removeBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const p = vinylPlayer();
+            if (p && typeof p.removeQueueAt === 'function') { try { p.removeQueueAt(i); } catch { /* ignore */ } }
+            setTimeout(() => { void loadQueue(); renderPanelList(); }, 200);
+          });
+          card.append(removeBtn);
           const cover = document.createElement('div');
           cover.className = 'vp-qcover';
           if (track && track.coverUrl) cover.style.backgroundImage = 'url("' + track.coverUrl + '")';
@@ -3472,15 +3524,46 @@ window.__ModuleLoader__.load({
       }, true);
       window.addEventListener('scroll', closeAlbumMenu, true);
 
+      const ALBUM_HIDDEN_KEY = 'dsh-vinyl-widget:albumQueueHidden';
+      const albumHidden = () => {
+        try { return new Set(JSON.parse(localStorage.getItem(ALBUM_HIDDEN_KEY) || '[]')); } catch { return new Set(); }
+      };
+      const saveAlbumHidden = (set) => {
+        try { localStorage.setItem(ALBUM_HIDDEN_KEY, JSON.stringify([...set])); } catch { /* ignore */ }
+      };
+      const reorderAlbums = (fromKey, toKey) => {
+        const fromIndex = albums.findIndex((a) => a.key === fromKey);
+        const toIndex = albums.findIndex((a) => a.key === toKey);
+        if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
+        const [moved] = albums.splice(fromIndex, 1);
+        albums.splice(toIndex, 0, moved);
+        try { localStorage.setItem(ALBUM_ORDER_KEY, JSON.stringify(albums.map((a) => a.key))); } catch { /* ignore */ }
+        renderAlbums();
+        renderQueueList();
+      };
+
       const renderAlbumRow = () => {
         const line = document.createElement('div');
         line.className = 'vp-qrow-line';
         const lab = document.createElement('span');
         lab.className = 'vp-qrow-label';
         lab.textContent = '专辑队列';
+        const hidden = albumHidden();
+        if (hidden.size > 0) {
+          const restore = document.createElement('button');
+          restore.type = 'button';
+          restore.className = 'vp-queue-restore';
+          restore.textContent = '恢复 ' + hidden.size;
+          restore.title = '恢复被移出队列的专辑';
+          restore.addEventListener('click', () => {
+            saveAlbumHidden(new Set());
+            renderQueueList();
+          });
+          lab.append(restore);
+        }
         const cards = document.createElement('div');
         cards.className = 'vp-qrow-cards';
-        albums.forEach((entry) => {
+        albums.filter((entry) => !hidden.has(entry.key)).forEach((entry) => {
           const card = document.createElement('div');
           card.className = 'vp-qcard vp-album-card' + (entry.key === selectedAlbum ? ' on' : '');
           const cover = document.createElement('div');
@@ -3504,6 +3587,38 @@ window.__ModuleLoader__.load({
             renderTracks();
             renderQueueList();
           });
+          card.draggable = true;
+          card.addEventListener('dragstart', (ev) => {
+            albumDragKey = entry.key;
+            card.classList.add('dragging');
+            try { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', entry.key); } catch { /* ignore */ }
+          });
+          card.addEventListener('dragend', () => {
+            card.classList.remove('dragging');
+            albumGrid.querySelectorAll('.vp-album.drag-over').forEach((n) => n.classList.remove('drag-over'));
+          });
+          card.addEventListener('dragover', (ev) => { ev.preventDefault(); card.classList.add('drag-over'); });
+          card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+          card.addEventListener('drop', (ev) => {
+            ev.preventDefault();
+            card.classList.remove('drag-over');
+            const from = albumDragKey;
+            albumDragKey = '';
+            if (from && from !== entry.key) reorderAlbums(from, entry.key);
+          });
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'vp-card-x';
+          removeBtn.title = '移出专辑队列（不删除文件）';
+          removeBtn.textContent = '×';
+          removeBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const set = albumHidden();
+            set.add(entry.key);
+            saveAlbumHidden(set);
+            renderQueueList();
+          });
+          card.append(removeBtn);
           card.addEventListener('contextmenu', (ev) => {
             ev.preventDefault();
             if (selectedAlbum !== entry.key) {
