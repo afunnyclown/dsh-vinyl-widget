@@ -176,6 +176,7 @@ function scanExisting(targetRoot) {
       bySig.set(normalizeTitle(stem), file);
       bySig.set(normalizeTitle(titleOnly), file);
       bySig.set(normalizeTitle(group.name) + '|' + normalizeTitle(stem), file);
+      bySig.set(normalizeTitle(group.name) + '|' + normalizeTitle(titleOnly), file);
       try {
         const size = statSync(file).size;
         if (!bySize.has(size)) bySize.set(size, file);
@@ -341,6 +342,9 @@ export function importFromCache(options = {}) {
     }
     if (previous) delete manifest.songs[songKey];
     const baseTitle = sanitizeName(row.title, row.id);
+    if (existing.bySig.has(normalizeTitle(groupName) + '|' + normalizeTitle(baseTitle))) {
+      skipped += 1; duplicates += 1; return null;
+    }
     if (!force && existing.bySig.has(normalizeTitle(baseTitle))) {
       if (backfillLyric(existing.bySig.get(normalizeTitle(baseTitle)), sanitizeName(row.artist ? row.artist + ' - ' + row.title : row.title, row.id), cacheDir, musicDir, row.key)) withLyrics += 1;
       skipped += 1; duplicates += 1; return null;
