@@ -2069,6 +2069,43 @@ window.__ModuleLoader__.load({
         .vp-float.open .vp-float-pop { display: flex; flex-direction: column; gap: 6px; }
         .vp-wrap.vp-dark .vp-float-pop { background: #1e1b17; border-color: rgba(255,255,255,.14); box-shadow: 0 16px 40px rgba(0,0,0,.5); }
         .vp-float-pop .vp-side-section { gap: 0; }
+        .vp-gear {
+          width: 26px; height: 26px; border-radius: 50%; cursor: pointer; margin-right: 6px;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.16)); background: transparent; color: inherit; font-size: 13px; line-height: 1;
+        }
+        .vp-gear:hover { border-color: #d1582b; color: #d1582b; }
+        .vp-settings-pop {
+          display: none; position: absolute; right: 22px; top: 46px; z-index: 60; width: 312px;
+          padding: 8px 12px; border-radius: 12px;
+          background: var(--dsw-alias-bg-layer-1, #fdfcf9); color: inherit;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12));
+          box-shadow: 0 16px 40px rgba(0,0,0,.18);
+        }
+        .vp-settings-pop.open { display: block; }
+        .vp-wrap.vp-dark .vp-settings-pop { background: #1e1b17; border-color: rgba(255,255,255,.14); box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+        .vp-set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 12.5px; }
+        .vp-toggle {
+          flex: none; width: 34px; height: 18px; border-radius: 9px; cursor: pointer; position: relative;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.2)); background: transparent;
+        }
+        .vp-toggle::after {
+          content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
+          background: currentColor; opacity: .45; transition: left .18s ease, opacity .18s ease, background .18s ease;
+        }
+        .vp-toggle.on { background: #d1582b; border-color: #d1582b; }
+        .vp-toggle.on::after { left: 18px; opacity: 1; background: #fff; }
+        .vp-seg { display: flex; gap: 2px; padding: 2px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); }
+        .vp-seg button {
+          height: 22px; padding: 0 9px; border: 0; border-radius: 999px; background: transparent;
+          color: inherit; font-size: 11px; cursor: pointer; opacity: .62;
+        }
+        .vp-seg button.on { background: #d1582b; color: #fff; opacity: 1; }
+        .vp-panel-sec { margin-top: 4px; border-top: 1px dashed var(--dsw-alias-border-l2, rgba(0,0,0,.14)); padding-top: 4px; display: flex; flex-direction: column; gap: 2px; }
+        .vp-panel-sec.hidden { display: none; }
+        .vp-panel-list { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+        .vp-panel-list .vp-mini { max-width: 200px; }
+        .vp-panel-count { font-size: 11.5px; opacity: .6; }
+        .vp-panel-idx { margin-left: auto; font-family: Georgia, serif; font-style: italic; font-size: 12px; opacity: .6; }
 
         .vp-col-albums { flex: 0 0 auto; width: 320px; }
         .vp-albums-head { display: flex; align-items: baseline; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.1)); }
@@ -2433,7 +2470,19 @@ window.__ModuleLoader__.load({
           <span class="vp-logo"><i></i></span>
           <h2 class="vp-title-main">唱片</h2>
           <span class="vp-head-grow"></span>
+          <button class="vp-gear" data-vp-settings title="播放设置">⚙</button>
           <button class="vp-theme-btn" data-theme-toggle title="切换深色 / 浅色">☾ 深色</button>
+        </div>
+        <div class="vp-settings-pop">
+          <div class="vp-set-row"><span>关联音乐插件</span><button class="vp-toggle" data-set="link" type="button"></button></div>
+          <div class="vp-set-row"><span>开启音乐台</span><button class="vp-toggle" data-set="panel" type="button"></button></div>
+          <div class="vp-set-row"><span>本地播放</span>
+            <span class="vp-seg">
+              <button type="button" data-loopmode="order">顺序</button>
+              <button type="button" data-loopmode="all">列表循环</button>
+              <button type="button" data-loopmode="one">单曲循环</button>
+            </span>
+          </div>
         </div>
         <div class="vp-lyric">
           <div class="vp-lyric-main"></div>
@@ -2506,11 +2555,6 @@ window.__ModuleLoader__.load({
         <div class="vp-bottom">
           <div class="vp-qhead">
             <span class="vp-qhead-title">播放队列</span>
-            <span class="vp-qtabs">
-              <button type="button" data-qtab="album">专辑</button>
-              <button type="button" data-qtab="panel">音乐台</button>
-            </span>
-            <button class="vp-loop" type="button" data-loop>顺序</button>
             <span class="vp-qhead-count"></span>
             <span class="vp-qhead-grow"></span>
             <span class="vp-qhead-idx">0 / 0</span>
@@ -2518,6 +2562,15 @@ window.__ModuleLoader__.load({
           </div>
           <div class="vp-qlist"></div>
           <div class="vp-qsublist"></div>
+          <div class="vp-panel-sec">
+            <div class="vp-qhead">
+              <span class="vp-qhead-title">音乐台</span>
+              <span class="vp-panel-count">0 首</span>
+              <span class="vp-qhead-grow"></span>
+              <span class="vp-panel-idx">0 / 0</span>
+            </div>
+            <div class="vp-panel-list"></div>
+          </div>
 
         </div>`;
       root.append(wrap);
@@ -2909,31 +2962,81 @@ window.__ModuleLoader__.load({
         return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
       };
 
-      let activeQueue = 'album';
-      const qtabs = [...wrap.querySelectorAll('[data-qtab]')];
       const qsublist = wrap.querySelector('.vp-qsublist');
+      const panelSec = wrap.querySelector('.vp-panel-sec');
+      const panelList = wrap.querySelector('.vp-panel-list');
+      const panelCount = wrap.querySelector('.vp-panel-count');
+      const panelIdx = wrap.querySelector('.vp-panel-idx');
       const panelQueue = { tracks: [], index: -1 };
       const LOOP_LABEL = { order: '顺序', all: '列表循环', one: '单曲循环' };
       let loopMode = 'order';
       try { loopMode = localStorage.getItem('dsh-vinyl-widget:loopMode') || 'order'; } catch { /* ignore */ }
-      const loopBtn = wrap.querySelector('[data-loop]');
+      const loopBtns = [...wrap.querySelectorAll('[data-loopmode]')];
       const applyLoop = (mode) => {
         loopMode = LOOP_LABEL[mode] ? mode : 'order';
-        if (loopBtn) loopBtn.textContent = LOOP_LABEL[loopMode];
+        loopBtns.forEach((b) => b.classList.toggle('on', b.dataset.loopmode === loopMode));
         try { localStorage.setItem('dsh-vinyl-widget:loopMode', loopMode); } catch { /* ignore */ }
         const p = vinylPlayer();
         if (p && typeof p.setLoop === 'function') {
           try { p.setLoop(loopMode === 'one' ? 'one' : loopMode === 'all' ? 'all' : 'none'); } catch { /* ignore */ }
         }
       };
-      if (loopBtn) {
-        loopBtn.addEventListener('click', () => {
-          applyLoop(loopMode === 'order' ? 'all' : loopMode === 'all' ? 'one' : 'order');
-        });
-      }
+      loopBtns.forEach((b) => b.addEventListener('click', () => applyLoop(b.dataset.loopmode)));
       applyLoop(loopMode);
 
-      const renderMiniRow = (label, tracks, index, onPick) => {
+      const settings = { link: true, panel: true };
+      try {
+        settings.link = localStorage.getItem('dsh-vinyl-widget:linkPanel') !== '0';
+        settings.panel = localStorage.getItem('dsh-vinyl-widget:panelOn') !== '0';
+      } catch { /* ignore */ }
+      const settingsPop = wrap.querySelector('.vp-settings-pop');
+      const gear = wrap.querySelector('[data-vp-settings]');
+      const toggleLink = wrap.querySelector('[data-set="link"]');
+      const togglePanel = wrap.querySelector('[data-set="panel"]');
+      const syncSettingsUI = () => {
+        if (toggleLink) toggleLink.classList.toggle('on', settings.link);
+        if (togglePanel) togglePanel.classList.toggle('on', settings.link && settings.panel);
+        if (panelSec) panelSec.classList.toggle('hidden', !(settings.link && settings.panel));
+      };
+      const persistSettings = () => {
+        try {
+          localStorage.setItem('dsh-vinyl-widget:linkPanel', settings.link ? '1' : '0');
+          localStorage.setItem('dsh-vinyl-widget:panelOn', settings.panel ? '1' : '0');
+        } catch { /* ignore */ }
+      };
+      if (gear && settingsPop) {
+        gear.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          settingsPop.classList.toggle('open');
+        });
+        settingsPop.addEventListener('click', (ev) => ev.stopPropagation());
+        document.addEventListener('pointerdown', (ev) => {
+          if (!settingsPop.classList.contains('open')) return;
+          const path = ev.composedPath();
+          if (!path.includes(settingsPop) && !path.includes(gear)) settingsPop.classList.remove('open');
+        }, true);
+      }
+      if (toggleLink) {
+        toggleLink.addEventListener('click', () => {
+          settings.link = !settings.link;
+          if (!settings.link) settings.panel = false;
+          persistSettings();
+          syncSettingsUI();
+          void loadQueue();
+        });
+      }
+      if (togglePanel) {
+        togglePanel.addEventListener('click', () => {
+          if (!settings.link) return;
+          settings.panel = !settings.panel;
+          persistSettings();
+          syncSettingsUI();
+          void loadQueue();
+        });
+      }
+      syncSettingsUI();
+
+      const renderMiniRow = (label, tracks, index, onPick, host) => {
         const line = document.createElement('div');
         line.className = 'vp-qrow-line';
         const lab = document.createElement('span');
@@ -2951,77 +3054,62 @@ window.__ModuleLoader__.load({
           cards.append(mini);
         });
         line.append(lab, cards);
+        (host || qsublist).append(line);
         return line;
       };
 
-      const renderQueueList = () => {
-        qtabs.forEach((b) => b.classList.toggle('on', b.dataset.qtab === activeQueue));
-        qlist.textContent = '';
-        qsublist.textContent = '';
-        if (activeQueue === 'album') {
-          qlist.style.display = 'none';
-          qsublist.style.display = 'flex';
-          qcount.textContent = (localQueue ? localQueue.length : 0) + ' 首';
-          qidx.textContent = (localIndex >= 0 ? localIndex + 1 : 0) + ' / ' + (localQueue ? localQueue.length : 0);
-          const album = albums.find((a) => a.key === selectedAlbum);
-          if (album) qsublist.append(renderMiniRow('专辑队列', album.tracks, -1, (i) => playLocal(album.tracks, i)));
-          const orderTracks = (localQueue && localQueue.length) ? localQueue : (album ? album.tracks : []);
-          if (orderTracks.length) {
-            qsublist.append(renderMiniRow('播放顺序', orderTracks, (localQueue && localQueue.length) ? localIndex : -1, (i) => playLocal(orderTracks, i)));
-          }
-          if (!album && !(localQueue && localQueue.length)) {
-            const empty = document.createElement('div');
-            empty.className = 'vp-album-empty';
-            empty.textContent = '先在右侧专辑栏选择一张专辑';
-            qsublist.append(empty);
-          }
-          return;
-        }
-        qlist.style.display = 'flex';
-        qsublist.style.display = 'none';
+      const renderPanelList = () => {
+        if (!panelList) return;
+        panelList.textContent = '';
         const tracks = panelQueue.tracks;
         const index = panelQueue.index;
-        qcount.textContent = (tracks ? tracks.length : 0) + ' 首';
-        qidx.textContent = (index >= 0 ? index + 1 : 0) + ' / ' + (tracks ? tracks.length : 0);
-        (tracks || []).forEach((track, i) => {
-          const card = document.createElement('div');
-          card.className = 'vp-qcard' + (i === index ? ' on' : '');
-          const cover = document.createElement('div');
-          cover.className = 'vp-qcover';
-          if (track && track.coverUrl) cover.style.backgroundImage = 'url("' + track.coverUrl + '")';
-          const text = document.createElement('div');
-          text.className = 'vp-qtext';
-          const name = document.createElement('div');
-          name.className = 'vp-qname';
+        if (panelCount) panelCount.textContent = (tracks ? tracks.length : 0) + ' 首';
+        if (panelIdx) panelIdx.textContent = (index >= 0 ? index + 1 : 0) + ' / ' + (tracks ? tracks.length : 0);
+        if (!(settings.link && settings.panel)) return;
+        if (!tracks || !tracks.length) {
+          const empty = document.createElement('div');
+          empty.className = 'vp-album-empty';
+          empty.textContent = '音乐台没有正在播放的队列';
+          panelList.append(empty);
+          return;
+        }
+        tracks.forEach((track, i) => {
+          const mini = document.createElement('div');
+          mini.className = 'vp-mini' + (i === index ? ' on' : '');
+          const name = document.createElement('span');
           name.textContent = (track && (track.title || track.path)) || '未知曲目';
-          const artist = document.createElement('div');
-          artist.className = 'vp-qartist';
-          artist.textContent = (track && track.artist) || '';
-          text.append(name, artist);
-          const dur = document.createElement('div');
-          dur.className = 'vp-qdur';
-          dur.textContent = fmtDur(track && track.durationSec);
-          card.append(cover, text);
-          if (i === index) {
-            const eq = document.createElement('span');
-            eq.className = 'vp-eq';
-            eq.innerHTML = '<i></i><i></i><i></i>';
-            card.append(eq);
-          }
-          card.append(dur);
-          card.addEventListener('click', () => switchTo(i));
-          qlist.append(card);
+          mini.append(name);
+          mini.addEventListener('click', () => switchTo(i));
+          panelList.append(mini);
         });
       };
 
-      qtabs.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          activeQueue = btn.dataset.qtab === 'album' ? 'album' : 'panel';
-          renderQueueList();
-        });
-      });
+      const renderQueueList = () => {
+        qlist.textContent = '';
+        qsublist.textContent = '';
+        qcount.textContent = (localQueue ? localQueue.length : 0) + ' 首';
+        qidx.textContent = (localIndex >= 0 ? localIndex + 1 : 0) + ' / ' + (localQueue ? localQueue.length : 0);
+        const album = albums.find((a) => a.key === selectedAlbum);
+        if (album) renderMiniRow('专辑队列', album.tracks, -1, (i) => playLocal(album.tracks, i));
+        const orderTracks = (localQueue && localQueue.length) ? localQueue : (album ? album.tracks : []);
+        if (orderTracks.length) {
+          renderMiniRow('播放顺序', orderTracks, (localQueue && localQueue.length) ? localIndex : -1, (i) => playLocal(orderTracks, i));
+        }
+        if (!album && !(localQueue && localQueue.length)) {
+          const empty = document.createElement('div');
+          empty.className = 'vp-album-empty';
+          empty.textContent = '先在右侧专辑栏选择一张专辑';
+          qsublist.append(empty);
+        }
+      };
 
       const loadQueue = async () => {
+        if (!(settings.link && settings.panel)) {
+          panelQueue.tracks = [];
+          panelQueue.index = -1;
+          renderPanelList();
+          return;
+        }
         try {
           const res = await fetch('/music/state', { cache: 'no-store' });
           const json = await res.json();
@@ -3034,7 +3122,7 @@ window.__ModuleLoader__.load({
           const sig = queue.map((t) => (t && (t.title || t.path || '')) + '|' + (t && t.artist ? t.artist : '')).join('~') + '#' + index;
           if (sig === queueSig) return;
           queueSig = sig;
-          if (activeQueue === 'panel') renderQueueList();
+          renderPanelList();
         } catch { /* panel offline */ }
       };
 
@@ -3229,6 +3317,7 @@ window.__ModuleLoader__.load({
           renderAlbums();
           renderTracks();
           renderQueueList();
+      renderPanelList();
         } catch { /* library unavailable */ }
       };
 
@@ -3271,7 +3360,6 @@ window.__ModuleLoader__.load({
         localAudio.play().catch(() => {});
         pausePanelAudio();
         setLocalMetadata(track);
-        activeQueue = 'album';
         renderQueueList();
         refresh();
       };
@@ -3291,8 +3379,7 @@ window.__ModuleLoader__.load({
         if (!(el instanceof HTMLAudioElement) || el === localAudio) return;
         if (/\/music\/stream/.test(el.currentSrc || el.src || '')) {
           if (!localAudio.paused) localAudio.pause();
-          activeQueue = 'panel';
-          renderQueueList();
+          renderPanelList();
         }
       }, true);
 
