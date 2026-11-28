@@ -46,6 +46,89 @@ window.__ModuleLoader__.load({
         cap: NS + ':cap',
       };
 
+
+      /* ── 共享状态核心：悬浮唱片与页面唱片都读这一份 ── */
+      const VinylCore = (() => {
+        const localHandle = () => {
+          try { return window.__dshVinylLocal || null; } catch { return null; }
+        };
+        const panelPlayer = () => {
+          try { return window.__dshMusicPlayer || null; } catch { return null; }
+        };
+        const localActive = () => {
+          const handle = localHandle();
+          return Boolean(handle && handle.active);
+        };
+        const localPlaying = () => {
+          const handle = localHandle();
+          return Boolean(handle && handle.audio && !handle.audio.paused);
+        };
+        const panelPlaying = () => {
+          const p = panelPlayer();
+          if (!p) return false;
+          try {
+            if (typeof p.getSnapshot === 'function') return Boolean(p.getSnapshot().playing);
+          } catch { /* ignore */ }
+          return false;
+        };
+        const playing = () => (localActive() ? localPlaying() : panelPlaying());
+        const mediaMeta = () => {
+          try { return navigator.mediaSession && navigator.mediaSession.metadata; } catch { return null; }
+        };
+        const artwork = () => {
+          if (localActive()) {
+            const handle = localHandle();
+            const track = handle && handle.track;
+            if (track && track.path) return '/vinyl-widget/local/cover?path=' + encodeURIComponent(track.path);
+            return '';
+          }
+          const md = mediaMeta();
+          return md && md.artwork && md.artwork.length ? md.artwork[md.artwork.length - 1].src : '';
+        };
+        const track = () => {
+          if (localActive()) {
+            const handle = localHandle();
+            const t = handle && handle.track;
+            if (t) return { title: t.title || '', artist: t.artist || '', cover: artwork() };
+            return null;
+          }
+          const md = mediaMeta();
+          if (md && md.title) return { title: md.title, artist: md.artist || '', cover: artwork() };
+          return null;
+        };
+        const lyric = () => {
+          if (typeof window.__dshVinylLyricLine === 'string') return window.__dshVinylLyricLine;
+          return '';
+        };
+        const toggle = () => {
+          const handle = localHandle();
+          if (handle && handle.active && typeof handle.toggle === 'function') return handle.toggle();
+          const p = panelPlayer();
+          if (p && typeof p.toggle === 'function') { p.toggle(); return; }
+          const audio = [...document.querySelectorAll('audio')].find((a) => !a.paused);
+          if (!audio) return;
+          if (audio.paused) audio.play().catch(() => {});
+          else audio.pause();
+        };
+        const step = (dir) => {
+          const handle = localHandle();
+          if (handle && handle.active && typeof handle.step === 'function') return handle.step(dir);
+          const p = panelPlayer();
+          if (p && typeof p[dir > 0 ? 'next' : 'prev'] === 'function') { p[dir > 0 ? 'next' : 'prev'](); return; }
+        };
+        const emit = () => {
+          try { window.dispatchEvent(new CustomEvent('dsh-vinyl:sync')); } catch { /* ignore */ }
+        };
+        const on = (fn) => {
+          const handler = () => fn();
+          window.addEventListener('dsh-vinyl:sync', handler);
+          return () => window.removeEventListener('dsh-vinyl:sync', handler);
+        };
+        return { localActive, localPlaying, panelPlaying, playing, track, artwork, lyric, toggle, step, emit, on };
+      })();
+
+      try { window.__dshVinylCore = VinylCore; } catch { /* ignore */ }
+
       const read = (key, fallback) => {
         try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
       };
@@ -791,14 +874,8 @@ window.__ModuleLoader__.load({
         return { title: track.title || '', artist: track.artist || '', cover: '' };
       }
       function meta() {
-        const localInfo = localTrackInfo();
-        if (localInfo) return localInfo;
-        if (!linkOn() && !localPlaying()) return fallbackMeta || null;
-        const md = navigator.mediaSession && navigator.mediaSession.metadata;
-        if (md && md.title) {
-          const art = md.artwork && md.artwork.length ? md.artwork[md.artwork.length - 1].src : '';
-          return { title: md.title, artist: md.artist || '', cover: art || '' };
-        }
+        const shared = VinylCore.track();
+        if (shared) return shared;
         return fallbackMeta || null;
       }
 
@@ -1061,8 +1138,7 @@ window.__ModuleLoader__.load({
 
       function paint() {
         const audio = findAudio();
-        const local = localRef();
-        const playing = local && local.active ? !local.audio.paused : (audio ? !audio.paused : false);
+        const playing = VinylCore.playing();
         wrap.classList.toggle('playing', playing);
 
         const m = meta();
@@ -1074,8 +1150,7 @@ window.__ModuleLoader__.load({
         const capL = shadow.querySelector('.cap-l');
         if (capT && capL) {
           const title = m && m.title ? m.title : '';
-          const localLine = localCaptionLine();
-          const lyric = capOn ? (localLine !== null ? localLine : (wLyricLine() || currentLyricText() || lastLyric)) : '';
+          const lyric = capOn ? VinylCore.lyric() : '';
           const show = enabled && capOn && (title !== '' || lyric !== '');
           capT.textContent = title || '未在播放';
           capL.textContent = lyric;
@@ -1110,31 +1185,14 @@ window.__ModuleLoader__.load({
         try { return window.__dshVinylLocal && window.__dshVinylLocal.audio ? window.__dshVinylLocal : null; } catch { return null; }
       }
       function toggle() {
-        const local = localRef();
-        if (local && local.active) {
-          if (local.audio.paused) local.audio.play().catch(() => {});
-          else local.audio.pause();
-          setTimeout(paint, 60);
-          return;
-        }
-        const localNow = [...document.querySelectorAll('audio')]
-          .find((audio) => /\/vinyl-widget\/local\/audio/.test(audio.currentSrc || audio.src || '') && !audio.paused);
-        if (localNow) { localNow.pause(); setTimeout(paint, 60); return; }
-        if (linkOn()) {
-          try {
-            const p = window.__dshMusicPlayer;
-            if (p && typeof p.toggle === 'function') { p.toggle(); setTimeout(paint, 60); return; }
-          } catch { /* fall through */ }
-        }
-        const audio = findAudio();
-        if (!audio) {
-          tip.innerHTML = '<b>还没开始播放</b><span>先在音乐台里放一首</span>';
+        const known = Boolean(VinylCore.track()) || VinylCore.localPlaying() || VinylCore.panelPlaying();
+        if (!known) {
+          tip.innerHTML = '<b>还没开始播放</b><span>先在唱片页或音乐台里放一首</span>';
           wrap.classList.add('hint');
           setTimeout(() => wrap.classList.remove('hint'), 2200);
           return;
         }
-        if (audio.paused) audio.play().catch(() => {});
-        else audio.pause();
+        VinylCore.toggle();
         setTimeout(paint, 60);
       }
 
@@ -1189,6 +1247,7 @@ window.__ModuleLoader__.load({
         } catch { /* ignore */ }
       }
       window.addEventListener('dsh-vinyl:config', syncFromSettings);
+      VinylCore.on(() => paint());
       window.addEventListener('dsh-vinyl:link', (ev) => {
         const off = Boolean(ev && ev.detail && ev.detail.on === false);
         if (off) {
@@ -2974,6 +3033,7 @@ window.__ModuleLoader__.load({
       let lyricText = '';
       let lyricAnim = null;
       const setLyric = (text) => {
+        try { window.__dshVinylLyricLine = text; } catch { /* ignore */ }
         if (text === lyricText) return;
         lyricText = text;
         if (!text) {
@@ -3827,7 +3887,21 @@ window.__ModuleLoader__.load({
         }
       }, true);
 
-      window.__dshVinylLocal = { audio: localAudio, play: playLocal, track: null, active: false, isActive: () => !localAudio.paused };
+      const localToggle = () => {
+        if (localAudio.paused) localAudio.play().catch(() => {});
+        else localAudio.pause();
+        setTimeout(refresh, 60);
+      };
+      const localStep = (dir) => {
+        const next = localIndex + (dir > 0 ? 1 : -1);
+        if (next >= 0 && next < localQueue.length) playLocal(localQueue, next);
+      };
+      window.__dshVinylLocal = {
+        audio: localAudio, play: playLocal, track: null, active: false,
+        isActive: () => !localAudio.paused,
+        toggle: () => localToggle(),
+        step: (dir) => localStep(dir),
+      };
 
       const renderFolders = () => {
         if (!folderList) return;
@@ -3925,13 +3999,7 @@ window.__ModuleLoader__.load({
 
       /* ── 主刷新 ── */
       const refresh = () => {
-        const p = vinylPlayer();
-        let playing = false;
-        try {
-          if (p && typeof p.getSnapshot === 'function') playing = Boolean(p.getSnapshot().playing);
-        } catch { /* ignore */ }
-        if (!p) { const audio = panelAudio(); playing = Boolean(audio && !audio.paused); }
-        if (!localAudio.paused) playing = true;
+        const playing = VinylCore.playing();
         disc.classList.toggle('spin', playing);
         arm.classList.toggle('lift', !playing);
         syncPlayLabel(playing);
@@ -3968,16 +4036,11 @@ window.__ModuleLoader__.load({
         }
         stage.classList.toggle('has-cover', Boolean(cover));
 
-        const localTrack = (localOwns && localQueue[localIndex]) ? localQueue[localIndex] : null;
-        if (localTrack) {
-          titleEl.textContent = localTrack.title || baseOf(localTrack.path) || '未在播放';
-          artistEl.textContent = localTrack.artist || '';
-        } else {
-          const meta = navigator.mediaSession && navigator.mediaSession.metadata;
-          titleEl.textContent = (meta && meta.title) || '未在播放';
-          artistEl.textContent = (meta && meta.artist) || '';
-        }
+        const sharedTrack = VinylCore.track();
+        titleEl.textContent = (sharedTrack && sharedTrack.title) || '未在播放';
+        artistEl.textContent = (sharedTrack && sharedTrack.artist) || '';
         markCurrentTrack();
+        VinylCore.emit();
       };
 
       speedInput.addEventListener('input', () => {
@@ -3992,24 +4055,9 @@ window.__ModuleLoader__.load({
         if (!btn) return;
         const act = btn.dataset.act || '';
         if (!act) return;
-        if (localOwns) {
-          if (act === 'play') {
-            if (localAudio.paused) localAudio.play().catch(() => {});
-            else localAudio.pause();
-            setTimeout(refresh, 80);
-            return;
-          }
-          const dir = act === 'next' ? 1 : act === 'prev' ? -1 : 0;
-          if (dir) {
-            const next = localIndex + dir;
-            if (next >= 0 && next < localQueue.length) playLocal(localQueue, next);
-            setTimeout(refresh, 120);
-          }
-          return;
-        }
-        if (act === 'play') { panelTogglePlay(); setTimeout(refresh, 80); return; }
-        if (act === 'prev') { panelSkip(-1); setTimeout(refresh, 300); return; }
-        if (act === 'next') { panelSkip(1); setTimeout(refresh, 300); }
+        if (act === 'play') { VinylCore.toggle(); setTimeout(refresh, 80); return; }
+        if (act === 'prev') { VinylCore.step(-1); setTimeout(refresh, 300); return; }
+        if (act === 'next') { VinylCore.step(1); setTimeout(refresh, 300); }
       });
 
       /* 音乐台版本 */
