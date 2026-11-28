@@ -185,6 +185,35 @@ export function registerLocalLibrary(register, prefix) {
     }
   });
 
+  register(`${prefix}/local/lyrics`, async (req, res) => {
+    const url = new URL(req.url || '/', 'http://localhost');
+    const target = String(url.searchParams.get('path') || '');
+    if (!target || !underFolders(target)) { sendJson(res, 403, { ok: false, error: '路径不在已配置的专辑目录内' }); return; }
+    let abs;
+    try { abs = resolve(target); statSync(abs); } catch { sendJson(res, 404, { ok: false, error: '文件不存在' }); return; }
+    const base = abs.replace(/.[^.]+$/, '');
+    for (const ext of ['.lrc', '.LRC', '.txt']) {
+      const file = base + ext;
+      if (!existsSync(file)) continue;
+      try {
+        const text = readFileSync(file, 'utf8');
+        sendJson(res, 200, { ok: true, source: 'lrc', lrc: text });
+        return;
+      } catch { /* try next */ }
+    }
+    try {
+      const meta = await parseFile(abs, { duration: false, skipCovers: true });
+      const raw = meta.common && meta.common.lyrics;
+      const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+      const text = list
+        .map((item) => (typeof item === 'string' ? item : item && typeof item.text === 'string' ? item.text : ''))
+        .filter(Boolean)
+        .join('\n');
+      if (text) { sendJson(res, 200, { ok: true, source: 'embedded', lrc: text }); return; }
+    } catch { /* ignore */ }
+    sendJson(res, 200, { ok: true, source: 'none', lrc: '' });
+  });
+
   register(`${prefix}/local/cover`, async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost');
     const target = String(url.searchParams.get('path') || '');
