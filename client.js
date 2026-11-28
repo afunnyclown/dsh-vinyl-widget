@@ -3198,13 +3198,57 @@ window.__ModuleLoader__.load({
         });
       };
 
+      const renderAlbumRow = () => {
+        const line = document.createElement('div');
+        line.className = 'vp-qrow-line';
+        const lab = document.createElement('span');
+        lab.className = 'vp-qrow-label';
+        lab.textContent = '专辑队列';
+        const cards = document.createElement('div');
+        cards.className = 'vp-qrow-cards';
+        albums.forEach((entry) => {
+          const card = document.createElement('div');
+          card.className = 'vp-qcard vp-album-card' + (entry.key === selectedAlbum ? ' on' : '');
+          const cover = document.createElement('div');
+          cover.className = 'vp-qcover';
+          if (entry.cover) cover.style.backgroundImage = 'url("' + entry.cover + '")';
+          const text = document.createElement('div');
+          text.className = 'vp-qtext';
+          const name = document.createElement('div');
+          name.className = 'vp-qname';
+          name.textContent = entry.name;
+          const sub = document.createElement('div');
+          sub.className = 'vp-qartist';
+          sub.textContent = entry.tracks.length + ' 首';
+          text.append(name, sub);
+          card.append(cover, text);
+          card.addEventListener('click', () => {
+            if (selectedAlbum === entry.key) { playLocal(entry.tracks, 0); return; }
+            selectedAlbum = entry.key;
+            try { localStorage.setItem(ALBUM_KEY, entry.key); } catch { /* ignore */ }
+            renderAlbums();
+            renderTracks();
+            renderQueueList();
+          });
+          cards.append(card);
+        });
+        if (!albums.length) {
+          const empty = document.createElement('div');
+          empty.className = 'vp-album-empty';
+          empty.textContent = '还没有本地专辑';
+          cards.append(empty);
+        }
+        line.append(lab, cards);
+        qsublist.append(line);
+      };
+
       const renderQueueList = () => {
         qlist.textContent = '';
         qsublist.textContent = '';
         qcount.textContent = (localQueue ? localQueue.length : 0) + ' 首';
         qidx.textContent = (localIndex >= 0 ? localIndex + 1 : 0) + ' / ' + (localQueue ? localQueue.length : 0);
         const album = albums.find((a) => a.key === selectedAlbum);
-        if (album) renderMiniRow('专辑队列', album.tracks, -1, (i) => playLocal(album.tracks, i));
+        renderAlbumRow();
         const orderTracks = (localQueue && localQueue.length) ? localQueue : (album ? album.tracks : []);
         if (orderTracks.length) {
           renderMiniRow('播放顺序', orderTracks, (localQueue && localQueue.length) ? localIndex : -1, (i) => playLocal(orderTracks, i));
