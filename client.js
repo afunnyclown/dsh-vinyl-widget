@@ -2223,17 +2223,17 @@ window.__ModuleLoader__.load({
         .vp-qlist::-webkit-scrollbar { height: 5px; }
         .vp-qlist::-webkit-scrollbar-thumb { background: rgba(0,0,0,.18); border-radius: 3px; }
         .vp-qcard {
-          flex: none; width: 204px; display: flex; align-items: center; gap: 10px; padding: 8px 10px;
-          border-radius: 10px; border: 1px solid transparent; cursor: pointer; min-width: 0;
+          flex: none; width: 248px; display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+          border-radius: 12px; border: 1px solid transparent; cursor: pointer; min-width: 0;
         }
         .vp-qcard:hover { background: color-mix(in srgb, var(--dsw-alias-text-1, #1c1a17) 5%, transparent); }
         .vp-qcard.on { border-color: #d1582b; background: color-mix(in srgb, #d1582b 8%, transparent); }
-        .vp-qcover { width: 42px; height: 42px; flex: none; border-radius: 4px;
+        .vp-qcover { width: 54px; height: 54px; flex: none; border-radius: 6px;
           background: #dedad2 center/cover no-repeat; }
         .vp-qtext { min-width: 0; flex: 1 1 auto; }
-        .vp-qname { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .vp-qartist { font-family: Georgia, serif; font-style: italic; font-size: 11px; opacity: .62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .vp-qdur { flex: none; font-family: Georgia, serif; font-size: 11px; opacity: .55; font-variant-numeric: tabular-nums; }
+        .vp-qname { font-size: 14.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vp-qartist { font-family: Georgia, serif; font-style: italic; font-size: 12px; opacity: .62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vp-qdur { flex: none; font-family: Georgia, serif; font-size: 12px; opacity: .55; font-variant-numeric: tabular-nums; }
         .vp-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; flex: none; }
         .vp-eq i { width: 2px; background: #d1582b; border-radius: 1px; animation: vpEq .9s ease-in-out infinite; }
         .vp-eq i:nth-child(2) { animation-delay: .18s; }
