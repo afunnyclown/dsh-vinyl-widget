@@ -18,7 +18,7 @@
  *   <target>/<歌手或专辑>/01 - 歌名.lrc
  */
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 
@@ -182,7 +182,9 @@ function naturalCompare(a, b) {
 export function importFromCache(options = {}) {
   const { musicDir, cacheDir } = resolveMusicPaths();
   const audioRoot = join(cacheDir, 'audio');
-  const targetRoot = resolve(expandHome(options.targetDir) || join(homedir(), 'Music', 'vinyl-import'));
+  const fallbackTarget = join(homedir(), 'Music', 'vinyl-import');
+  const targetRoot = resolve(expandHome(options.targetDir) || cacheDir || fallbackTarget);
+  const sameRoot = resolve(targetRoot) === resolve(cacheDir);
   const seen = seenIndex(options.seen);
   const meta = lyricMeta(musicDir);
   const queued = queueMeta(musicDir);
@@ -264,9 +266,12 @@ export function importFromCache(options = {}) {
     }
     groupCount.set(groupName, index);
     try {
-      copyFileSync(row.file, dest);
+      try { renameSync(row.file, dest); }
+      catch { copyFileSync(row.file, dest); try { unlinkSync(row.file); } catch { /* ignore */ } }
       imported += 1;
       manifest.songs[songKey] = { file: dest, title: row.title, artist: row.artist, album: row.album, at: Date.now() };
+      // 搬走后清掉音乐台这条缓存的记账，避免它继续占体积/被当成已完成缓存。
+      try { unlinkSync(join(dirname(row.file), row.id + '.json')); } catch { /* ignore */ }
     } catch {
       skipped += 1;
       continue;
@@ -281,7 +286,11 @@ export function importFromCache(options = {}) {
     if (!existsSync(coverFile)) {
       const cover = findCover(cacheDir, row.provider, row.id);
       if (cover) {
-        try { copyFileSync(cover, coverFile); withCover += 1; } catch { /* ignore */ }
+        try {
+          try { renameSync(cover, coverFile); }
+          catch { copyFileSync(cover, coverFile); try { unlinkSync(cover); } catch { /* ignore */ } }
+          withCover += 1;
+        } catch { /* ignore */ }
       }
     }
 
@@ -307,5 +316,6 @@ export function importFromCache(options = {}) {
     withLyrics,
     groups: groups.size,
     cacheDir,
+    inPlace: sameRoot,
   };
 }

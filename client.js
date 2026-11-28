@@ -4048,7 +4048,7 @@ window.__ModuleLoader__.load({
           }
           showPageNote('导入完成：新增 ' + (json.imported || 0) + ' 首，跳过 ' + (json.skipped || 0)
             + ' 首（重复 ' + (json.duplicates || 0) + '），封面 ' + (json.withCover || 0)
-            + '，歌词 ' + (json.withLyrics || 0) + (json.imported ? ' → ' + json.target : ''));
+            + '，歌词 ' + (json.withLyrics || 0) + (json.imported ? (json.inPlace ? '（原地整理，无复制）' : ' → ' + json.target) : ''));
           await loadFolders();
           await loadAlbums();
           renderQueueList();
