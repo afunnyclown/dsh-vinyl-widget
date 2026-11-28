@@ -778,7 +778,17 @@ window.__ModuleLoader__.load({
         return [...document.querySelectorAll('audio')]
           .some((audio) => /\/vinyl-widget\/local\/audio/.test(audio.currentSrc || audio.src || '') && !audio.paused);
       }
+      function localTrackInfo() {
+        const local = [...document.querySelectorAll('audio')]
+          .find((audio) => /\/vinyl-widget\/local\/audio/.test(audio.currentSrc || audio.src || ''));
+        if (!local) return null;
+        const track = window.__dshVinylLocal && window.__dshVinylLocal.track;
+        if (!track) return null;
+        return { title: track.title || '', artist: track.artist || '', cover: '' };
+      }
       function meta() {
+        const localInfo = localTrackInfo();
+        if (localInfo) return localInfo;
         if (!linkOn() && !localPlaying()) return fallbackMeta || null;
         const md = navigator.mediaSession && navigator.mediaSession.metadata;
         if (md && md.title) {
@@ -3693,6 +3703,7 @@ window.__ModuleLoader__.load({
         localOwns = true;
         pausePanelAudio();
         setLocalMetadata(track);
+        try { window.__dshVinylLocal.track = track; } catch { /* ignore */ }
         void loadLocalLyric(track);
         renderQueueList();
         refresh();
@@ -3730,7 +3741,7 @@ window.__ModuleLoader__.load({
         }
       }, true);
 
-      window.__dshVinylLocal = { audio: localAudio, play: playLocal, isActive: () => !localAudio.paused };
+      window.__dshVinylLocal = { audio: localAudio, play: playLocal, track: null, isActive: () => !localAudio.paused };
 
       const renderFolders = () => {
         if (!folderList) return;
@@ -3846,9 +3857,15 @@ window.__ModuleLoader__.load({
         }
         stage.classList.toggle('has-cover', Boolean(cover));
 
-        const meta = navigator.mediaSession && navigator.mediaSession.metadata;
-        titleEl.textContent = (meta && meta.title) || '未在播放';
-        artistEl.textContent = (meta && meta.artist) || '';
+        const localTrack = (localOwns && localQueue[localIndex]) ? localQueue[localIndex] : null;
+        if (localTrack) {
+          titleEl.textContent = localTrack.title || baseOf(localTrack.path) || '未在播放';
+          artistEl.textContent = localTrack.artist || '';
+        } else {
+          const meta = navigator.mediaSession && navigator.mediaSession.metadata;
+          titleEl.textContent = (meta && meta.title) || '未在播放';
+          artistEl.textContent = (meta && meta.artist) || '';
+        }
         markCurrentTrack();
       };
 
