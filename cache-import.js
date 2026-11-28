@@ -172,7 +172,9 @@ function scanExisting(targetRoot) {
       if (!entry.isFile() || !AUDIO_EXTS.has(extname(entry.name).toLowerCase())) continue;
       const file = join(group.dir, entry.name);
       const stem = basename(entry.name, extname(entry.name)).replace(/^\d+\s*-\s*/, '');
+      const titleOnly = stem.includes(' - ') ? stem.split(' - ').pop() : stem;
       bySig.set(normalizeTitle(stem), file);
+      bySig.set(normalizeTitle(titleOnly), file);
       bySig.set(normalizeTitle(group.name) + '|' + normalizeTitle(stem), file);
       try {
         const size = statSync(file).size;
@@ -330,23 +332,25 @@ export function importFromCache(options = {}) {
     return true;
   };
 
-  const consumeRow = (row, groupName, sequence, numbered = true) => {
+  const consumeRow = (row, groupName, sequence, numbered = true, force = false) => {
     const songKey = row.provider + ':' + row.id;
     const previous = manifest.songs[songKey];
-    if (previous && previous.file && existsSync(previous.file)) {
+    if (!force && previous && previous.file && existsSync(previous.file)) {
       if (backfillLyric(previous.file, sanitizeName(row.artist ? row.artist + ' - ' + row.title : row.title, row.id), cacheDir, musicDir, row.key)) withLyrics += 1;
       skipped += 1; duplicates += 1; return null;
     }
     if (previous) delete manifest.songs[songKey];
     const baseTitle = sanitizeName(row.title, row.id);
-    if (existing.bySig.has(normalizeTitle(baseTitle))) {
+    if (!force && existing.bySig.has(normalizeTitle(baseTitle))) {
       if (backfillLyric(existing.bySig.get(normalizeTitle(baseTitle)), sanitizeName(row.artist ? row.artist + ' - ' + row.title : row.title, row.id), cacheDir, musicDir, row.key)) withLyrics += 1;
       skipped += 1; duplicates += 1; return null;
     }
-    try {
-      const size = statSync(row.file).size;
-      if (existing.bySize.has(size)) { skipped += 1; duplicates += 1; return null; }
-    } catch { /* ignore */ }
+    if (!force) {
+      try {
+        const size = statSync(row.file).size;
+        if (existing.bySize.has(size)) { skipped += 1; duplicates += 1; return null; }
+      } catch { /* ignore */ }
+    }
 
     const groupDir = join(targetRoot, groupName);
     mkdirSync(groupDir, { recursive: true });
@@ -447,6 +451,14 @@ export function importFromCache(options = {}) {
       let sequence = (groupCount.get(groupName) || 0) + 1;
       const placed = [];
       for (const row of groupRows) {
+        if (row.existingFile && existsSync(row.existingFile) && consumeExisting(row, groupName, sequence)) {
+          imported += 1;
+          sequence += 1;
+          placed.push(row);
+          const gdir = join(targetRoot, groupName);
+          if (!writtenGroups.has(gdir)) writtenGroups.set(gdir, []);
+          continue;
+        }
         if (!existsSync(row.file)) {
           if (consumeExisting(row, groupName, sequence)) {
             imported += 1;
@@ -459,7 +471,7 @@ export function importFromCache(options = {}) {
           }
           continue;
         }
-        const dest = consumeRow(row, groupName, sequence);
+        const dest = consumeRow(row, groupName, sequence, true, mode === 'manual');
         if (dest) { sequence += 1; placed.push(row); }
       }
       if (placed.length > 0) placeCover(groupName, placed);
