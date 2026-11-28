@@ -2133,7 +2133,9 @@ window.__ModuleLoader__.load({
         .vp-panel-list .vp-mini { max-width: 200px; }
         .vp-panel-count { font-size: 12px; opacity: .6; }
         .vp-panel-icon { color: #d1582b; font-size: 15px; margin-right: 2px; }
-        .vp-mini-cover { flex: none; width: 18px; height: 18px; border-radius: 4px; background: rgba(0,0,0,.12) center/cover no-repeat; }
+        .vp-mini-cover { flex: none; width: 34px; height: 34px; border-radius: 6px; background: rgba(0,0,0,.12) center/cover no-repeat; }
+        .vp-mini { padding: 4px 8px 4px 4px; gap: 8px; font-size: 12.5px; }
+        .vp-mini span { max-width: 170px; }
         .vp-mini .vp-eq { height: 10px; }
         .vp-mini .vp-eq i { background: #d1582b; }
         .vp-panel-idx { margin-left: auto; font-family: Georgia, serif; font-style: italic; font-size: 12.5px; opacity: .6; }
@@ -3100,9 +3102,14 @@ window.__ModuleLoader__.load({
         (tracks || []).forEach((track, i) => {
           const mini = document.createElement('div');
           mini.className = 'vp-mini' + (i === index ? ' on' : '');
+          const cover = document.createElement('i');
+          cover.className = 'vp-mini-cover';
+          const src = (track && track.cover)
+            || (track && track.path ? '/vinyl-widget/local/cover?path=' + encodeURIComponent(track.path) : '');
+          if (src) cover.style.backgroundImage = 'url("' + src + '")';
           const name = document.createElement('span');
           name.textContent = (track && (track.title || track.path)) || '未知曲目';
-          mini.append(name);
+          mini.append(cover, name);
           mini.addEventListener('click', () => onPick(i));
           cards.append(mini);
         });
