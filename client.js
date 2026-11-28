@@ -2330,6 +2330,12 @@ window.__ModuleLoader__.load({
         .vp-modal-row:hover { background: color-mix(in srgb, var(--dsw-alias-text-1, #1c1a17) 5%, transparent); }
         .vp-modal-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .vp-modal-album { flex: none; opacity: .55; font-size: 11px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .vp-modal-cover { display: flex; align-items: center; gap: 8px; padding: 8px 16px 0; font-size: 12px; }
+        .vp-modal-cover-preview { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; }
+        .vp-modal-cover button {
+          height: 24px; padding: 0 10px; border-radius: 7px; font: inherit; font-size: 11.5px; cursor: pointer;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); background: transparent; color: inherit;
+        }
         .vp-modal-foot { display: flex; gap: 8px; align-items: center; padding: 10px 16px 14px; }
         .vp-modal-foot input {
           flex: 1 1 auto; min-width: 0; height: 28px; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 12px;
@@ -4352,6 +4358,48 @@ window.__ModuleLoader__.load({
           visible.forEach((song) => { if (all) checked.delete(song.key); else checked.add(song.key); });
           renderRows();
         });
+        const coverRow = document.createElement('div');
+        coverRow.className = 'vp-modal-cover';
+        const coverLabel = document.createElement('span');
+        coverLabel.textContent = '封面';
+        const coverBtn = document.createElement('button');
+        coverBtn.type = 'button';
+        coverBtn.textContent = '选择图片…';
+        const coverPreview = document.createElement('img');
+        coverPreview.className = 'vp-modal-cover-preview';
+        coverPreview.style.display = 'none';
+        const coverClear = document.createElement('button');
+        coverClear.type = 'button';
+        coverClear.textContent = '清除';
+        coverClear.style.display = 'none';
+        const coverFile = document.createElement('input');
+        coverFile.type = 'file';
+        coverFile.accept = 'image/*';
+        coverFile.style.display = 'none';
+        let coverDataUrl = '';
+        coverBtn.addEventListener('click', () => coverFile.click());
+        coverFile.addEventListener('change', () => {
+          const file = coverFile.files && coverFile.files[0];
+          if (!file) return;
+          if (file.size > 8 * 1024 * 1024) { showPageNote('图片太大（上限 8MB）'); return; }
+          const reader = new FileReader();
+          reader.onload = () => {
+            coverDataUrl = String(reader.result || '');
+            coverPreview.src = coverDataUrl;
+            coverPreview.style.display = 'block';
+            coverClear.style.display = '';
+          };
+          reader.readAsDataURL(file);
+        });
+        coverClear.addEventListener('click', () => {
+          coverDataUrl = '';
+          coverPreview.removeAttribute('src');
+          coverPreview.style.display = 'none';
+          coverClear.style.display = 'none';
+          coverFile.value = '';
+        });
+        coverRow.append(coverLabel, coverBtn, coverPreview, coverClear, coverFile);
+
         const foot = document.createElement('div');
         foot.className = 'vp-modal-foot';
         const nameInput = document.createElement('input');
@@ -4372,10 +4420,10 @@ window.__ModuleLoader__.load({
           if (!keys.length) { showPageNote('请先勾选要导入的歌曲'); return; }
           const albumName = (nameInput.value || '').trim() || albumOfFirst;
           modal.remove();
-          void importCache('manual', { trackKeys: keys, albumName, coverKey: keys[0] });
+          void importCache('manual', { trackKeys: keys, albumName, coverKey: keys[0], coverDataUrl });
         });
         foot.append(nameInput, cancel, confirm);
-        panel.append(head, tabs, list, foot);
+        panel.append(head, tabs, list, coverRow, foot);
         modal.append(panel);
         wrap.append(modal);
         renderRows();

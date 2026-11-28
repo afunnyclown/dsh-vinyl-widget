@@ -466,6 +466,23 @@ export function importFromCache(options = {}) {
     }
   }
 
+  // 手动创建专辑时可以用自定义封面（dataURL）覆盖。
+  if (mode === 'manual' && typeof options.coverDataUrl === 'string' && options.coverDataUrl.startsWith('data:image/')) {
+    const match = /^data:image\/([a-zA-Z0-9.+-]+);base64,(.+)$/.exec(options.coverDataUrl);
+    if (match) {
+      try {
+        const buffer = Buffer.from(match[2], 'base64');
+        if (buffer.length > 0 && buffer.length <= 12 * 1024 * 1024) {
+          const albumName = sanitizeName(options.albumName, '未命名专辑');
+          const dir = join(targetRoot, albumName);
+          mkdirSync(dir, { recursive: true });
+          writeFileSync(join(dir, 'cover.jpg'), buffer);
+          withCover += 1;
+        }
+      } catch { /* ignore */ }
+    }
+  }
+
   if (imported > 0 || withLyrics > 0) writeManifest(targetRoot, manifest);
 
   return {

@@ -178,6 +178,7 @@ export function apply(ctx) {
         trackKeys: body && body.trackKeys,
         albumName: body && body.albumName,
         coverKey: body && body.coverKey,
+        coverDataUrl: body && body.coverDataUrl,
       });
       if (result && result.target && result.imported > 0) {
         try { addLocalFolder(result.target); } catch { /* ignore */ }
