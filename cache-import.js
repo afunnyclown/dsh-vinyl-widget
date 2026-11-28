@@ -112,6 +112,50 @@ function findCover(cacheDir, provider, id) {
   return '';
 }
 
+const MANIFEST = '.vinyl-import.json';
+
+function normalizeTitle(value) {
+  return String(value || '').toLowerCase().replace(/\s+/g, ' ').replace(/[\u3000]/g, ' ').trim();
+}
+
+function readManifest(targetRoot) {
+  const parsed = readJson(join(targetRoot, MANIFEST));
+  const rows = parsed && parsed.songs && typeof parsed.songs === 'object' ? parsed.songs : {};
+  return { songs: rows };
+}
+
+function writeManifest(targetRoot, manifest) {
+  try { writeFileSync(join(targetRoot, MANIFEST), JSON.stringify({ v: 1, songs: manifest.songs }, null, 2), 'utf8'); } catch { /* ignore */ }
+}
+
+/** 目标目录里已有的音频：key = 专辑目录|歌名，用于跨次导入去重。 */
+function scanExisting(targetRoot) {
+  const bySig = new Map();
+  const bySize = new Map();
+  const audioDirs = [];
+  try {
+    for (const dir of readdirSync(targetRoot, { withFileTypes: true })) {
+      if (!dir.isDirectory()) continue;
+      audioDirs.push({ name: dir.name, dir: join(targetRoot, dir.name) });
+    }
+  } catch { return { bySig, bySize, audioDirs }; }
+  for (const group of audioDirs) {
+    let entries = [];
+    try { entries = readdirSync(group.dir, { withFileTypes: true }); } catch { continue; }
+    for (const entry of entries) {
+      if (!entry.isFile() || !AUDIO_EXTS.has(extname(entry.name).toLowerCase())) continue;
+      const file = join(group.dir, entry.name);
+      const stem = basename(entry.name, extname(entry.name)).replace(/^\d+\s*-\s*/, '');
+      bySig.set(group.name + '|' + normalizeTitle(stem), file);
+      try {
+        const size = statSync(file).size;
+        if (!bySize.has(size)) bySize.set(size, file);
+      } catch { /* ignore */ }
+    }
+  }
+  return { bySig, bySize, audioDirs };
+}
+
 function naturalCompare(a, b) {
   return a.localeCompare(b, 'zh-Hans-CN', { numeric: true });
 }
@@ -154,36 +198,62 @@ export function importFromCache(options = {}) {
 
   let imported = 0;
   let skipped = 0;
+  let duplicates = 0;
   let withCover = 0;
   let withLyrics = 0;
   const groups = new Map();
+  const manifest = readManifest(targetRoot);
+  const existing = scanExisting(targetRoot);
+  const groupCount = new Map();
+  for (const group of existing.audioDirs) {
+    let count = 0;
+    try {
+      for (const entry of readdirSync(group.dir)) {
+        if (/^\d+\s*-\s*/.test(entry) && AUDIO_EXTS.has(extname(entry).toLowerCase())) count += 1;
+      }
+    } catch { /* ignore */ }
+    groupCount.set(group.name, count);
+  }
 
   for (const row of rows) {
     const groupName = sanitizeName(row.album || row.artist || '在线缓存', '在线缓存');
     const groupDir = join(targetRoot, groupName);
+    const songKey = row.provider + ':' + row.id;
+    const signature = groupName + '|' + normalizeTitle(row.title);
+
+    // ① 这次/之前导入过同一个平台 id
+    if (manifest.songs[songKey]) { skipped += 1; duplicates += 1; continue; }
+    // ② 目标目录里已有同名歌曲（不同编号或不同平台）
+    if (existing.bySig.has(signature)) { skipped += 1; duplicates += 1; continue; }
+    // ③ 与已有文件内容大小完全一致（跨平台同曲的兜底）
+    try {
+      const size = statSync(row.file).size;
+      if (existing.bySize.has(size)) { skipped += 1; duplicates += 1; continue; }
+    } catch { /* ignore */ }
+
     mkdirSync(groupDir, { recursive: true });
     if (!groups.has(groupDir)) groups.set(groupDir, []);
     const list = groups.get(groupDir);
-    const index = list.length + 1;
-    const stem = String(index).padStart(2, '0') + ' - ' + sanitizeName(row.title, row.id);
+    let index = (groupCount.get(groupName) || 0) + 1;
+    let stem = String(index).padStart(2, '0') + ' - ' + sanitizeName(row.title, row.id);
     let dest = join(groupDir, stem + row.ext);
-    let copy = 2;
-    while (existsSync(dest) && statSync(dest).size !== statSync(row.file).size) {
-      dest = join(groupDir, stem + ' (' + copy + ')' + row.ext);
-      copy += 1;
+    while (existsSync(dest)) {
+      index += 1;
+      stem = String(index).padStart(2, '0') + ' - ' + sanitizeName(row.title, row.id) + ' (' + index + ')';
+      dest = join(groupDir, stem + row.ext);
     }
-    const existed = existsSync(dest);
-    if (!existed) {
-      try {
-        copyFileSync(row.file, dest);
-        imported += 1;
-      } catch {
-        skipped += 1;
-        continue;
-      }
-    } else {
+    groupCount.set(groupName, index);
+    try {
+      copyFileSync(row.file, dest);
+      imported += 1;
+      manifest.songs[songKey] = { file: dest, title: row.title, artist: row.artist, album: row.album, at: Date.now() };
+    } catch {
       skipped += 1;
+      continue;
     }
+    const trySize = (() => { try { return statSync(dest).size; } catch { return 0; } })();
+    existing.bySig.set(signature, dest);
+    if (trySize > 0) existing.bySize.set(trySize, dest);
     list.push(dest);
 
     // 封面：每个专辑目录一张 cover.jpg
@@ -205,11 +275,14 @@ export function importFromCache(options = {}) {
     }
   }
 
+  if (imported > 0) writeManifest(targetRoot, manifest);
+
   return {
     ok: true,
     target: targetRoot,
     imported,
     skipped,
+    duplicates,
     withCover,
     withLyrics,
     groups: groups.size,

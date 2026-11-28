@@ -113,6 +113,8 @@ D:\音乐库\
 | 配置位置 | `~/.dsh/vinyl-widget/config.json` 的 `folders` 数组 |
 | 路径安全 | 只允许访问 `folders` 内的文件，越权返回 403 |
 
+> **缓存导入去重**：目标目录根部写 `.vinyl-import.json`（平台:id 清单），并用「专辑目录|歌名」签名与文件大小做二次去重；重复导入时 `imported=0, duplicates=N`。
+>
 > **缓存导入**：`cache-import.js` 读取音乐台 `settings.json` 的 `cacheDir`（默认 `<DSH_HOME>/music/cache`）、`lyric-states.json` 与 `lyrics/<sha1>.json`；没有标题的缓存条目会跳过。播放时 `loadQueue` 会把在线曲目元数据记到 `dsh-vinyl-widget:onlineSeen`（上限 400 条），导入时作为命名依据。
 >
 > **新增音频格式**：改 `local-library.js` 的 `AUDIO_EXT` 集合与 `MIME` 表（流接口按扩展名给 Content-Type），改完重挂插件。
