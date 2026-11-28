@@ -119,6 +119,19 @@ function lyricText(musicDir, key) {
   return text;
 }
 
+/** 音乐台「批量导出歌词」的产物：<cacheDir>/exports/lyrics/<歌手 - 歌名>/<同名>.lrc */
+function exportedLyric(cacheDir, songName) {
+  const folder = join(cacheDir, 'exports', 'lyrics', songName);
+  try {
+    for (const file of readdirSync(folder)) {
+      if (!/\.(lrc|LRC|txt)$/.test(file)) continue;
+      const text = readFileSync(join(folder, file), 'utf8').trim();
+      if (text) return text;
+    }
+  } catch { /* 没导出过 */ }
+  return '';
+}
+
 function findCover(cacheDir, provider, id) {
   const dir = join(cacheDir, 'cover', provider);
   for (const ext of COVER_EXTS) {
@@ -299,7 +312,7 @@ export function importFromCache(options = {}) {
     // 歌词：与音频同名的 .lrc
     const lrcDest = join(groupDir, basename(dest, row.ext) + '.lrc');
     if (!existsSync(lrcDest)) {
-      const text = lyricText(musicDir, row.key);
+      const text = exportedLyric(cacheDir, songName) || lyricText(musicDir, row.key);
       if (text) {
         try { writeFileSync(lrcDest, text, 'utf8'); withLyrics += 1; } catch { /* ignore */ }
       }
