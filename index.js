@@ -9,7 +9,8 @@
 import { readFileSync, statSync, createReadStream, readdirSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
-import { registerLocalLibrary } from './local-library.js';
+import { addLocalFolder, registerLocalLibrary } from './local-library.js';
+import { importFromCache } from './cache-import.js';
 import { fileURLToPath } from 'node:url';
 
 const NAME = 'dsh-vinyl-widget';
@@ -131,6 +132,27 @@ export function apply(ctx) {
   });
 
   registerLocalLibrary(register, PREFIX);
+
+  register(`${PREFIX}/local/import-cache`, async (req, res) => {
+    if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }); return; }
+    const body = await new Promise((resolvePromise) => {
+      let raw = '';
+      req.on('data', (chunk) => { raw += chunk; if (raw.length > 2e6) raw = raw.slice(0, 2e6); });
+      req.on('end', () => {
+        try { resolvePromise(raw ? JSON.parse(raw) : {}); } catch { resolvePromise({}); }
+      });
+      req.on('error', () => resolvePromise({}));
+    });
+    try {
+      const result = importFromCache({ targetDir: body && body.targetDir, seen: body && body.seen });
+      if (result && result.target && result.imported > 0) {
+        try { addLocalFolder(result.target); } catch { /* ignore */ }
+      }
+      sendJson(res, 200, result);
+    } catch (error) {
+      sendJson(res, 500, { ok: false, error: String(error && error.message ? error.message : error) });
+    }
+  });
 
   register(`${PREFIX}/version`, async (_req, res) => {
     try {

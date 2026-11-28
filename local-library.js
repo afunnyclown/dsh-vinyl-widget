@@ -141,6 +141,18 @@ function readBody(req) {
   });
 }
 
+/** 把目录加入本地专辑列表（导入缓存后自动注册）。 */
+export function addLocalFolder(folder) {
+  const abs = resolve(String(folder || ''));
+  if (!abs || config.folders.includes(abs)) return config.folders;
+  try { if (!statSync(abs).isDirectory()) return config.folders; } catch { return config.folders; }
+  config.folders.push(abs);
+  saveConfig();
+  cache.clear();
+  scanCache = null;
+  return config.folders;
+}
+
 export function registerLocalLibrary(register, prefix) {
   register(`${prefix}/local/folders`, async (req, res) => {
     if (req.method === 'POST') {

@@ -2760,6 +2760,7 @@ window.__ModuleLoader__.load({
               <span class="vp-local-label">文件夹</span>
               <input class="vp-local-input" type="text" placeholder="D:\\音乐\\专辑文件夹" />
               <button class="vp-local-add" type="button">添加</button>
+              <button class="vp-local-add vp-local-import" type="button" title="把音乐台已缓存的歌曲整理成专辑文件夹">导入缓存</button>
             </div>
             <div class="vp-folder-list"></div>
             <div class="vp-album-grid"></div>
@@ -3532,6 +3533,7 @@ window.__ModuleLoader__.load({
           const index = state && Number.isFinite(state.index) ? state.index : -1;
           panelQueue.tracks = queue;
           panelQueue.index = index;
+          rememberOnline(queue);
           if (!localOwns) void loadLyricFor(queue[index]);
           const sig = queue.map((t) => (t && (t.title || t.path || '')) + '|' + (t && t.artist ? t.artist : '')).join('~') + '#' + index;
           if (sig === queueSig) return;
@@ -4003,6 +4005,62 @@ window.__ModuleLoader__.load({
         } catch { /* ignore */ }
       };
 
+      const seenKey = 'dsh-vinyl-widget:onlineSeen';
+      const rememberOnline = (tracks) => {
+        try {
+          const map = JSON.parse(localStorage.getItem(seenKey) || '{}') || {};
+          let changed = false;
+          for (const track of tracks || []) {
+            if (!track) continue;
+            const onlineId = String(track.onlineId || '');
+            const provider = String(track.provider || (onlineId.includes(':') ? onlineId.split(':')[0] : ''));
+            const id = String(track.id || (onlineId.includes(':') ? onlineId.split(':').slice(1).join(':') : ''));
+            if (!provider || !id || !track.title) continue;
+            const key = 'online:' + provider + ':' + id;
+            map[key] = { title: track.title, artist: track.artist || '', album: track.album || '' };
+            changed = true;
+          }
+          if (changed) {
+            const keys = Object.keys(map);
+            if (keys.length > 400) for (const key of keys.slice(0, keys.length - 400)) delete map[key];
+            localStorage.setItem(seenKey, JSON.stringify(map));
+          }
+        } catch { /* ignore */ }
+      };
+      const importCache = async () => {
+        const btn = wrap.querySelector('.vp-local-import');
+        if (!btn || btn.dataset.busy === '1') return;
+        btn.dataset.busy = '1';
+        btn.textContent = '导入中…';
+        try {
+          let seen = {};
+          try { seen = JSON.parse(localStorage.getItem(seenKey) || '{}') || {}; } catch { seen = {}; }
+          const target = (folderInput && folderInput.value ? folderInput.value : '').trim();
+          const res = await fetch('/vinyl-widget/local/import-cache', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ targetDir: target, seen }),
+          });
+          const json = await res.json();
+          if (!json || !json.ok) {
+            showPageNote('导入失败：' + ((json && json.error) || '未知错误'));
+            return;
+          }
+          showPageNote('导入完成：新增 ' + (json.imported || 0) + ' 首，跳过 ' + (json.skipped || 0)
+            + ' 首，封面 ' + (json.withCover || 0) + '，歌词 ' + (json.withLyrics || 0)
+            + (json.imported ? ' → ' + json.target : ''));
+          await loadFolders();
+          await loadAlbums();
+          renderQueueList();
+        } catch (error) {
+          showPageNote('导入失败：' + (error && error.message ? error.message : error));
+        } finally {
+          btn.dataset.busy = '0';
+          btn.textContent = '导入缓存';
+        }
+      };
+      const importBtn = wrap.querySelector('.vp-local-import');
+      if (importBtn) importBtn.addEventListener('click', () => { void importCache(); });
       const loadFolders = async () => {
         try {
           const res = await fetch('/vinyl-widget/local/folders', { cache: 'no-store' });

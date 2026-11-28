@@ -71,6 +71,7 @@ docs/                  credits、设计说明
 | `GET /vinyl-widget/local/lyrics?path=` | 同名 .lrc → 内嵌歌词 |
 | `GET /vinyl-widget/local/audio?path=` | 音频流（Range，可拖动进度） |
 | `GET /vinyl-widget/default-cover.jpg` | 默认封面 |
+| `POST /vinyl-widget/local/import-cache` | 从音乐台缓存导入（body: `{ targetDir?, seen }`） |
 
 ### Client 结构
 
@@ -112,6 +113,8 @@ D:\音乐库\
 | 配置位置 | `~/.dsh/vinyl-widget/config.json` 的 `folders` 数组 |
 | 路径安全 | 只允许访问 `folders` 内的文件，越权返回 403 |
 
+> **缓存导入**：`cache-import.js` 读取音乐台 `settings.json` 的 `cacheDir`（默认 `<DSH_HOME>/music/cache`）、`lyric-states.json` 与 `lyrics/<sha1>.json`；没有标题的缓存条目会跳过。播放时 `loadQueue` 会把在线曲目元数据记到 `dsh-vinyl-widget:onlineSeen`（上限 400 条），导入时作为命名依据。
+>
 > **新增音频格式**：改 `local-library.js` 的 `AUDIO_EXT` 集合与 `MIME` 表（流接口按扩展名给 Content-Type），改完重挂插件。
 >
 > 注意区分：样式/封面库的「文件夹导入」是另一条路径——只扫**当前层**、`png/jpg/jpeg/webp/gif`、单文件 ≤25MB、最多 300 张，不递归。
