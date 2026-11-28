@@ -783,8 +783,10 @@ window.__ModuleLoader__.load({
       function localTrackInfo() {
         const local = [...document.querySelectorAll('audio')]
           .find((audio) => /\/vinyl-widget\/local\/audio/.test(audio.currentSrc || audio.src || ''));
-        if (!local || local.paused) return null;
-        const track = window.__dshVinylLocal && window.__dshVinylLocal.track;
+        if (!local) return null;
+        const handle = window.__dshVinylLocal;
+        if (!handle || !handle.active) return null;
+        const track = handle.track;
         if (!track) return null;
         return { title: track.title || '', artist: track.artist || '', cover: '' };
       }
@@ -1059,7 +1061,8 @@ window.__ModuleLoader__.load({
 
       function paint() {
         const audio = findAudio();
-        const playing = audio ? !audio.paused : false;
+        const local = localRef();
+        const playing = local && local.active ? !local.audio.paused : (audio ? !audio.paused : false);
         wrap.classList.toggle('playing', playing);
 
         const m = meta();
@@ -1103,7 +1106,17 @@ window.__ModuleLoader__.load({
         }
       }
 
+      function localRef() {
+        try { return window.__dshVinylLocal && window.__dshVinylLocal.audio ? window.__dshVinylLocal : null; } catch { return null; }
+      }
       function toggle() {
+        const local = localRef();
+        if (local && local.active) {
+          if (local.audio.paused) local.audio.play().catch(() => {});
+          else local.audio.pause();
+          setTimeout(paint, 60);
+          return;
+        }
         const localNow = [...document.querySelectorAll('audio')]
           .find((audio) => /\/vinyl-widget\/local\/audio/.test(audio.currentSrc || audio.src || '') && !audio.paused);
         if (localNow) { localNow.pause(); setTimeout(paint, 60); return; }
@@ -3093,6 +3106,14 @@ window.__ModuleLoader__.load({
 
       const switchTo = async (index) => {
         localOwns = false;
+        try { window.__dshVinylLocal.active = false; } catch { /* ignore */ }
+        try {
+          if (window.__dshVinylPanelFrozen) {
+            window.__dshVinylPanelFrozen = false;
+            const p0 = vinylPlayer();
+            if (p0 && typeof p0.setLeader === 'function') p0.setLeader(true);
+          }
+        } catch { /* ignore */ }
         try { window.__dshVinylLyric = null; } catch { /* ignore */ }
         void loadLyricFor(panelQueue.tracks[index]);
         if (!localAudio.paused) localAudio.pause();
@@ -3673,6 +3694,14 @@ window.__ModuleLoader__.load({
         if (!target.closest('[class*="mp-"]')) return;
         if (!localOwns) return;
         localOwns = false;
+        try { window.__dshVinylLocal.active = false; } catch { /* ignore */ }
+        try {
+          if (window.__dshVinylPanelFrozen) {
+            window.__dshVinylPanelFrozen = false;
+            const p = vinylPlayer();
+            if (p && typeof p.setLeader === 'function') p.setLeader(true);
+          }
+        } catch { /* ignore */ }
         if (!localAudio.paused) { try { localAudio.pause(); } catch { /* ignore */ } }
         deepCollect('audio').forEach((audio) => {
           try { audio.muted = false; } catch { /* ignore */ }
@@ -3725,7 +3754,20 @@ window.__ModuleLoader__.load({
         localAudio.src = '/vinyl-widget/local/audio?path=' + encodeURIComponent(track.path);
         localAudio.play().catch(() => {});
         localOwns = true;
+        try { window.__dshVinylLocal.active = true; } catch { /* ignore */ }
         pausePanelAudio();
+        setTimeout(() => {
+          if (!localOwns) return;
+          try {
+            const p = vinylPlayer();
+            const playing = Boolean(p && typeof p.getSnapshot === 'function' && p.getSnapshot().playing);
+            if (playing && typeof p.setLeader === 'function') {
+              p.pause();
+              p.setLeader(false);
+              window.__dshVinylPanelFrozen = true;
+            }
+          } catch { /* ignore */ }
+        }, 350);
         setTimeout(() => {
           if (!localOwns) return;
           let still = false;
@@ -3785,7 +3827,7 @@ window.__ModuleLoader__.load({
         }
       }, true);
 
-      window.__dshVinylLocal = { audio: localAudio, play: playLocal, track: null, isActive: () => !localAudio.paused };
+      window.__dshVinylLocal = { audio: localAudio, play: playLocal, track: null, active: false, isActive: () => !localAudio.paused };
 
       const renderFolders = () => {
         if (!folderList) return;
