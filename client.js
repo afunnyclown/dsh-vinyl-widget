@@ -28,25 +28,6 @@ window.__ModuleLoader__.load({
     const DEFAULT = 92;
     const STYLES = ['vinyl', 'silver', 'neon', 'custom'];
 
-    function apply(ctx) {
-      registerPanel(ctx);
-      void migrateLibs();
-      const NS = 'dsh-vinyl-widget';
-      if (document.getElementById(NS)) return;
-
-      const K = {
-        pos: NS + ':pos',
-        size: NS + ':size',
-        label: NS + ':label',
-        style: NS + ':style',
-        on: NS + ':on',
-        disc: NS + ':disc',
-        arm: NS + ':arm',
-        speed: NS + ':speed',
-        cap: NS + ':cap',
-      };
-
-
       /* ── 共享状态核心：悬浮唱片与页面唱片都读这一份 ── */
       const VinylCore = (() => {
         const localHandle = () => {
@@ -57,7 +38,11 @@ window.__ModuleLoader__.load({
         };
         const localActive = () => {
           const handle = localHandle();
-          return Boolean(handle && handle.active);
+          if (!handle) return false;
+          if (typeof handle.isActive === 'function') {
+            try { return Boolean(handle.isActive()); } catch { /* ignore */ }
+          }
+          return Boolean(handle.active);
         };
         const localPlaying = () => {
           const handle = localHandle();
@@ -78,7 +63,10 @@ window.__ModuleLoader__.load({
         const artwork = () => {
           if (localActive()) {
             const handle = localHandle();
-            const track = handle && handle.track;
+            let track = handle && handle.track;
+            if (handle && typeof handle.currentTrack === 'function') {
+              try { track = handle.currentTrack() || track; } catch { /* ignore */ }
+            }
             if (track && track.path) return '/vinyl-widget/local/cover?path=' + encodeURIComponent(track.path);
             return '';
           }
@@ -88,7 +76,10 @@ window.__ModuleLoader__.load({
         const track = () => {
           if (localActive()) {
             const handle = localHandle();
-            const t = handle && handle.track;
+            let t = handle && handle.track;
+            if (handle && typeof handle.currentTrack === 'function') {
+              try { t = handle.currentTrack() || t; } catch { /* ignore */ }
+            }
             if (t) return { title: t.title || '', artist: t.artist || '', cover: artwork() };
             return null;
           }
@@ -128,6 +119,32 @@ window.__ModuleLoader__.load({
       })();
 
       try { window.__dshVinylCore = VinylCore; } catch { /* ignore */ }
+
+      const LocalState = window.__dshVinylLocalState
+        || (window.__dshVinylLocalState = { audio: null, queue: [], index: 0, owns: false, track: null, play: null });
+      try { window.__dshVinylLocal = window.__dshVinylLocal || {}; } catch { /* ignore */ }
+
+    function apply(ctx) {
+
+      registerPanel(ctx);
+      void migrateLibs();
+      const NS = 'dsh-vinyl-widget';
+      if (document.getElementById(NS)) return;
+
+      const K = {
+        pos: NS + ':pos',
+        size: NS + ':size',
+        label: NS + ':label',
+        style: NS + ':style',
+        on: NS + ':on',
+        disc: NS + ':disc',
+        arm: NS + ':arm',
+        speed: NS + ':speed',
+        cap: NS + ':cap',
+      };
+
+
+
 
       const read = (key, fallback) => {
         try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
@@ -3166,6 +3183,7 @@ window.__ModuleLoader__.load({
 
       const switchTo = async (index) => {
         localOwns = false;
+        LocalState.owns = false;
         try { window.__dshVinylLocal.active = false; } catch { /* ignore */ }
         try {
           if (window.__dshVinylPanelFrozen) {
@@ -3754,6 +3772,7 @@ window.__ModuleLoader__.load({
         if (!target.closest('[class*="mp-"]')) return;
         if (!localOwns) return;
         localOwns = false;
+        LocalState.owns = false;
         try { window.__dshVinylLocal.active = false; } catch { /* ignore */ }
         try {
           if (window.__dshVinylPanelFrozen) {
@@ -3814,6 +3833,12 @@ window.__ModuleLoader__.load({
         localAudio.src = '/vinyl-widget/local/audio?path=' + encodeURIComponent(track.path);
         localAudio.play().catch(() => {});
         localOwns = true;
+        LocalState.audio = localAudio;
+        LocalState.queue = tracks;
+        LocalState.index = localIndex;
+        LocalState.owns = true;
+        LocalState.track = track;
+        LocalState.play = playLocal;
         try { window.__dshVinylLocal.active = true; } catch { /* ignore */ }
         pausePanelAudio();
         setTimeout(() => {
@@ -3898,9 +3923,20 @@ window.__ModuleLoader__.load({
       };
       window.__dshVinylLocal = {
         audio: localAudio, play: playLocal, track: null, active: false,
-        isActive: () => !localAudio.paused,
-        toggle: () => localToggle(),
-        step: (dir) => localStep(dir),
+        isActive: () => LocalState.owns,
+        currentTrack: () => LocalState.track || LocalState.queue[LocalState.index] || null,
+        toggle: () => {
+          const audio = LocalState.audio;
+          if (!audio) return;
+          if (audio.paused) audio.play().catch(() => {});
+          else audio.pause();
+          setTimeout(refresh, 60);
+        },
+        step: (dir) => {
+          if (typeof LocalState.play !== 'function') return;
+          const next = LocalState.index + (dir > 0 ? 1 : -1);
+          if (next >= 0 && next < LocalState.queue.length) LocalState.play(LocalState.queue, next);
+        },
       };
 
       const renderFolders = () => {
