@@ -2037,7 +2037,7 @@ window.__ModuleLoader__.load({
           font-size: 22px; font-weight: 700; font-style: italic; letter-spacing: .02em;
         }
 
-        .vp-grid { flex: 0 1 auto; min-height: 0; display: flex; gap: 0; align-items: flex-start; }
+        .vp-grid { flex: 0 1 auto; min-height: 0; display: flex; gap: 0; align-items: stretch; }
         .vp-col {
           min-width: 0; min-height: 0; height: auto; display: flex; flex-direction: column; overflow: hidden;
           background: var(--dsw-alias-bg-layer-2, #f7f4ee);
@@ -2048,12 +2048,12 @@ window.__ModuleLoader__.load({
         .vp-col-mid { flex: 1 1 0; min-width: 340px; }
         .vp-col-mid { position: relative; }
         .vp-mid-body { flex: 0 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-        .vp-float { flex: none; position: relative; border-top: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08)); margin-top: 10px; }
+        .vp-float { flex: none; position: relative; border-top: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08)); margin-top: auto; padding-top: 2px; }
         .vp-float-head {
           width: 100%; display: flex; align-items: baseline; gap: 8px; padding: 8px 0 4px;
           background: transparent; border: 0; color: inherit; cursor: pointer; text-align: left;
         }
-        .vp-float-title { font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-size: 15px; font-weight: 700; }
+        .vp-float-title { font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-size: 19px; font-weight: 700; }
         .vp-float-head .vp-sec-no { margin-left: 2px; }
         .vp-float-state { margin-left: auto; font-size: 11.5px; opacity: .6; }
         .vp-float-pop {
