@@ -1129,7 +1129,18 @@ window.__ModuleLoader__.load({
         } catch { /* ignore */ }
       }
       window.addEventListener('dsh-vinyl:config', syncFromSettings);
-      window.addEventListener('dsh-vinyl:link', () => setTimeout(paint, 30));
+      window.addEventListener('dsh-vinyl:link', (ev) => {
+        const off = Boolean(ev && ev.detail && ev.detail.on === false);
+        if (off) {
+          try { const p = window.__dshMusicPlayer; if (p && typeof p.pause === 'function') p.pause(); } catch { /* ignore */ }
+          document.querySelectorAll('audio').forEach((audio) => {
+            if (/\/music\/stream/.test(audio.currentSrc || audio.src || '')) {
+              try { audio.pause(); } catch { /* ignore */ }
+            }
+          });
+        }
+        setTimeout(paint, 30);
+      });
       window.addEventListener('resize', positionCaption);
 
       loadFallback();
@@ -3022,11 +3033,16 @@ window.__ModuleLoader__.load({
         if (panelSec) panelSec.classList.toggle('hidden', !(settings.link && settings.panel));
       };
       const pausePanelPlayback = () => {
+        const p = vinylPlayer();
+        if (p && typeof p.pause === 'function') {
+          try { p.pause(); } catch { /* ignore */ }
+        }
         document.querySelectorAll('audio').forEach((audio) => {
           if (/\/music\/stream/.test(audio.currentSrc || audio.src || '')) {
             try { audio.pause(); } catch { /* ignore */ }
           }
         });
+        try { window.dispatchEvent(new CustomEvent('dsh-vinyl:panelmute')); } catch { /* ignore */ }
       };
       const broadcastLink = () => {
         try { window.__dshVinylLink = settings.link; } catch { /* ignore */ }
@@ -3438,6 +3454,12 @@ window.__ModuleLoader__.load({
         const el = ev.target;
         if (!(el instanceof HTMLAudioElement) || el === localAudio) return;
         if (/\/music\/stream/.test(el.currentSrc || el.src || '')) {
+          if (!settings.link) {
+            try { el.pause(); } catch { /* ignore */ }
+            const p = vinylPlayer();
+            if (p && typeof p.pause === 'function') { try { p.pause(); } catch { /* ignore */ } }
+            return;
+          }
           if (!localAudio.paused) localAudio.pause();
           renderPanelList();
         }
