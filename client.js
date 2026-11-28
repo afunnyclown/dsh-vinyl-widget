@@ -2506,7 +2506,6 @@ window.__ModuleLoader__.load({
         </div>
         <div class="vp-settings-pop">
           <div class="vp-set-row"><span>关联音乐插件</span><button class="vp-toggle" data-set="link" type="button"></button></div>
-          <div class="vp-set-row"><span>开启音乐台</span><button class="vp-toggle" data-set="panel" type="button"></button></div>
           <div class="vp-set-row"><span>本地播放</span>
             <span class="vp-seg">
               <button type="button" data-loopmode="order">顺序</button>
@@ -3015,22 +3014,17 @@ window.__ModuleLoader__.load({
       loopBtns.forEach((b) => b.addEventListener('click', () => applyLoop(b.dataset.loopmode)));
       applyLoop(loopMode);
 
-      const settings = { link: true, panel: true };
-      try {
-        settings.link = localStorage.getItem('dsh-vinyl-widget:linkPanel') !== '0';
-        settings.panel = localStorage.getItem('dsh-vinyl-widget:panelOn') !== '0';
-      } catch { /* ignore */ }
+      const settings = { link: true };
+      try { settings.link = localStorage.getItem('dsh-vinyl-widget:linkPanel') !== '0'; } catch { /* ignore */ }
       const settingsPop = wrap.querySelector('.vp-settings-pop');
       const gear = wrap.querySelector('[data-vp-settings]');
       const toggleLink = wrap.querySelector('[data-set="link"]');
-      const togglePanel = wrap.querySelector('[data-set="panel"]');
       const syncSettingsUI = () => {
         const musicRow = [...wrap.querySelectorAll('.vw-row')]
           .find((row) => (row.querySelector('.vw-k')?.textContent || '').trim() === '音乐台');
         if (musicRow) musicRow.style.display = settings.link ? '' : 'none';
         if (toggleLink) toggleLink.classList.toggle('on', settings.link);
-        if (togglePanel) togglePanel.classList.toggle('on', settings.link && settings.panel);
-        if (panelSec) panelSec.classList.toggle('hidden', !(settings.link && settings.panel));
+        if (panelSec) panelSec.classList.toggle('hidden', !settings.link);
       };
       const pausePanelPlayback = () => {
         const p = vinylPlayer();
@@ -3054,10 +3048,7 @@ window.__ModuleLoader__.load({
         try { window.dispatchEvent(new CustomEvent('dsh-vinyl:link', { detail: { on: settings.link } })); } catch { /* ignore */ }
       };
       const persistSettings = () => {
-        try {
-          localStorage.setItem('dsh-vinyl-widget:linkPanel', settings.link ? '1' : '0');
-          localStorage.setItem('dsh-vinyl-widget:panelOn', settings.panel ? '1' : '0');
-        } catch { /* ignore */ }
+        try { localStorage.setItem('dsh-vinyl-widget:linkPanel', settings.link ? '1' : '0'); } catch { /* ignore */ }
       };
       if (gear && settingsPop) {
         gear.addEventListener('click', (ev) => {
@@ -3075,7 +3066,6 @@ window.__ModuleLoader__.load({
         toggleLink.addEventListener('click', () => {
           settings.link = !settings.link;
           if (!settings.link) {
-            settings.panel = false;
             pausePanelPlayback();
           } else {
             document.querySelectorAll('audio').forEach((audio) => {
@@ -3088,15 +3078,6 @@ window.__ModuleLoader__.load({
           syncSettingsUI();
           broadcastLink();
           renderPanelList();
-          void loadQueue();
-        });
-      }
-      if (togglePanel) {
-        togglePanel.addEventListener('click', () => {
-          if (!settings.link) return;
-          settings.panel = !settings.panel;
-          persistSettings();
-          syncSettingsUI();
           void loadQueue();
         });
       }
@@ -3131,7 +3112,7 @@ window.__ModuleLoader__.load({
         const index = panelQueue.index;
         if (panelCount) panelCount.textContent = (tracks ? tracks.length : 0) + ' 首';
         if (panelIdx) panelIdx.textContent = (index >= 0 ? index + 1 : 0) + ' / ' + (tracks ? tracks.length : 0);
-        if (!(settings.link && settings.panel)) return;
+        if (!settings.link) return;
         if (!tracks || !tracks.length) {
           const empty = document.createElement('div');
           empty.className = 'vp-album-empty';
@@ -3190,7 +3171,7 @@ window.__ModuleLoader__.load({
       };
 
       const loadQueue = async () => {
-        if (!(settings.link && settings.panel)) {
+        if (!settings.link) {
           panelQueue.tracks = [];
           panelQueue.index = -1;
           renderPanelList();
