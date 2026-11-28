@@ -2753,6 +2753,7 @@ window.__ModuleLoader__.load({
         <div class="vp-settings-pop">
           <div class="vp-set-row"><span>关联音乐插件</span><button class="vp-toggle" data-set="link" type="button"></button></div>
           <div class="vp-set-row"><span>封面跟随歌曲</span><button class="vp-toggle" data-set="cover" type="button"></button></div>
+          <div class="vp-set-row"><span>自动整理缓存</span><button class="vp-toggle" data-set="organize" type="button"></button></div>
           <div class="vp-set-row"><span>本地播放</span>
             <span class="vp-seg">
               <button type="button" data-loopmode="order">顺序</button>
@@ -3311,11 +3312,32 @@ window.__ModuleLoader__.load({
       const gear = wrap.querySelector('[data-vp-settings]');
       const toggleLink = wrap.querySelector('[data-set="link"]');
       const toggleCover = wrap.querySelector('[data-set="cover"]');
+      const toggleOrganize = wrap.querySelector('[data-set="organize"]');
+      let organizeAuto = true;
+      let organizeTempOff = false;
+      const renderOrganizeToggle = () => { if (toggleOrganize) toggleOrganize.classList.toggle('on', organizeAuto); };
+      const setOrganizeAuto = async (value) => {
+        organizeAuto = value;
+        renderOrganizeToggle();
+        try {
+          await fetch('/vinyl-widget/local/auto-organize', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ enabled: value }),
+          });
+        } catch { /* ignore */ }
+      };
+      if (toggleOrganize) toggleOrganize.addEventListener('click', () => { void setOrganizeAuto(!organizeAuto); });
+      void fetch('/vinyl-widget/local/auto-organize', { cache: 'no-store' })
+        .then((res) => res.json())
+        .then((json) => { organizeAuto = !json || json.enabled !== false; renderOrganizeToggle(); })
+        .catch(() => { /* ignore */ });
       let coverAuto = (() => { try { return localStorage.getItem('dsh-vinyl-widget:coverAuto') !== '0'; } catch { return true; } })();
       const setCoverAuto = (value) => {
         coverAuto = value;
         try { localStorage.setItem('dsh-vinyl-widget:coverAuto', coverAuto ? '1' : '0'); } catch { /* ignore */ }
         if (toggleCover) toggleCover.classList.toggle('on', coverAuto);
+        renderOrganizeToggle();
         try { window.dispatchEvent(new CustomEvent('dsh-vinyl:config')); } catch { /* ignore */ }
         refresh();
       };
@@ -4229,6 +4251,10 @@ window.__ModuleLoader__.load({
           showPageNote('导入完成：新增 ' + json.imported + ' 首，跳过 ' + (json.skipped || 0)
             + ' 首（重复 ' + (json.duplicates || 0) + '），封面 ' + (json.withCover || 0)
             + '，歌词 ' + (json.withLyrics || 0) + (json.inPlace ? '（原地整理，无复制）' : ' → ' + json.target));
+          if (organizeTempOff && json.imported > 0) {
+            organizeTempOff = false;
+            void setOrganizeAuto(true);
+          }
           await loadFolders();
           await loadAlbums();
           renderQueueList();
@@ -4246,8 +4272,15 @@ window.__ModuleLoader__.load({
         const item = document.createElement('button');
         item.type = 'button';
         item.textContent = text;
-        item.addEventListener('click', () => {
+        item.addEventListener('click', async () => {
           closeImportMenu();
+          if (mode === 'album' || mode === 'manual') {
+            if (organizeAuto) {
+              await setOrganizeAuto(false);
+              organizeTempOff = true;
+              showPageNote('已临时关闭「自动整理缓存」，攒够歌后再导入即可');
+            }
+          }
           if (mode === 'manual') { void openManualImport(); return; }
           void importCache(mode);
         });

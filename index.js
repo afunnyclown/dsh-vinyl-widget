@@ -6,11 +6,11 @@
  *   GET /vinyl-widget/scan?dir=...   list image files in a directory
  *   GET /vinyl-widget/file?path=...  stream one image file
  */
-import { readFileSync, statSync, createReadStream, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, statSync, createReadStream, readdirSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { addLocalFolder, registerLocalLibrary } from './local-library.js';
-import { importFromCache, listCacheSongs } from './cache-import.js';
+import { importFromCache, listCacheSongs, resolveMusicPaths } from './cache-import.js';
 import { fileURLToPath } from 'node:url';
 
 const NAME = 'dsh-vinyl-widget';
@@ -132,6 +132,34 @@ export function apply(ctx) {
   });
 
   registerLocalLibrary(register, PREFIX);
+
+  register(`${PREFIX}/local/auto-organize`, async (req, res) => {
+    const { musicDir } = resolveMusicPaths();
+    const file = join(musicDir, 'auto-organize.json');
+    const readFlag = () => {
+      try {
+        const parsed = JSON.parse(readFileSync(file, 'utf8'));
+        return parsed && parsed.enabled !== false;
+      } catch { return true; }
+    };
+    if (req.method === 'POST') {
+      const body = await new Promise((resolvePromise) => {
+        let raw = '';
+        req.on('data', (chunk) => { raw += chunk; if (raw.length > 1e5) raw = raw.slice(0, 1e5); });
+        req.on('end', () => { try { resolvePromise(raw ? JSON.parse(raw) : {}); } catch { resolvePromise({}); } });
+        req.on('error', () => resolvePromise({}));
+      });
+      try {
+        mkdirSync(musicDir, { recursive: true });
+        writeFileSync(file, JSON.stringify({ enabled: body && body.enabled !== false }, null, 2), 'utf8');
+        sendJson(res, 200, { ok: true, enabled: body && body.enabled !== false });
+      } catch (error) {
+        sendJson(res, 500, { ok: false, error: String(error && error.message ? error.message : error) });
+      }
+      return;
+    }
+    sendJson(res, 200, { ok: true, enabled: readFlag() });
+  });
 
   register(`${PREFIX}/local/cache-songs`, async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost');
