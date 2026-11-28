@@ -2824,7 +2824,7 @@ window.__ModuleLoader__.load({
               <span class="vp-local-label">文件夹</span>
               <input class="vp-local-input" type="text" placeholder="D:\\音乐\\专辑文件夹" />
               <button class="vp-local-add" type="button">添加</button>
-              <button class="vp-local-add vp-local-import" type="button" title="把音乐台已缓存的歌曲整理成专辑文件夹">导入缓存</button>
+              <button class="vp-local-add vp-local-import" type="button" title="导入音乐台缓存：逐首 / 按专辑 / 多选合并">导入</button>
             </div>
             <div class="vp-folder-list"></div>
             <div class="vp-album-grid"></div>
