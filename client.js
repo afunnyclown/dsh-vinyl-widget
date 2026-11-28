@@ -2369,7 +2369,12 @@ window.__ModuleLoader__.load({
         .vp-qsublist { display: flex; flex-direction: column; gap: 2px; }
         .vp-qrow-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
         .vp-qrow-label { flex: none; width: 56px; font-size: 12px; opacity: .65; }
-        .vp-qrow-cards { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; flex: 1 1 auto; min-width: 0; }
+        .vp-qrow-cards { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; flex: 1 1 auto; min-width: 0; }
+        .vp-qrow-cards .vp-qcard { width: 200px; padding: 6px 8px; }
+        .vp-qrow-cards .vp-qcover { width: 38px; height: 38px; }
+        .vp-qrow-cards .vp-qname { font-size: 13px; }
+        .vp-qrow-cards .vp-qartist { font-size: 11px; }
+        .vp-qrow-cards .vp-qdur { font-size: 11px; }
         .vp-mini {
           flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 8px;
           border: 1px solid transparent; cursor: pointer; font-size: 11.5px; max-width: 220px;
@@ -3091,7 +3096,7 @@ window.__ModuleLoader__.load({
       }
       syncSettingsUI();
 
-      const renderMiniRow = (label, tracks, index, onPick, host) => {
+      const renderMiniRow = (label, tracks, index, onPick) => {
         const line = document.createElement('div');
         line.className = 'vp-qrow-line';
         const lab = document.createElement('span');
@@ -3100,21 +3105,43 @@ window.__ModuleLoader__.load({
         const cards = document.createElement('div');
         cards.className = 'vp-qrow-cards';
         (tracks || []).forEach((track, i) => {
-          const mini = document.createElement('div');
-          mini.className = 'vp-mini' + (i === index ? ' on' : '');
-          const cover = document.createElement('i');
-          cover.className = 'vp-mini-cover';
-          const src = (track && track.cover)
-            || (track && track.path ? '/vinyl-widget/local/cover?path=' + encodeURIComponent(track.path) : '');
+          const card = document.createElement('div');
+          card.className = 'vp-qcard' + (i === index ? ' on' : '');
+          const cover = document.createElement('div');
+          cover.className = 'vp-qcover';
+          let src = '';
+          if (track && track.cover) src = track.cover;
+          else if (track && track.path) {
+            src = track.hasCover === false
+              ? '/vinyl-widget/default-cover.jpg'
+              : '/vinyl-widget/local/cover?path=' + encodeURIComponent(track.path);
+          }
           if (src) cover.style.backgroundImage = 'url("' + src + '")';
-          const name = document.createElement('span');
+          const text = document.createElement('div');
+          text.className = 'vp-qtext';
+          const name = document.createElement('div');
+          name.className = 'vp-qname';
           name.textContent = (track && (track.title || track.path)) || '未知曲目';
-          mini.append(cover, name);
-          mini.addEventListener('click', () => onPick(i));
-          cards.append(mini);
+          const artist = document.createElement('div');
+          artist.className = 'vp-qartist';
+          artist.textContent = (track && track.artist) || '';
+          text.append(name, artist);
+          card.append(cover, text);
+          if (i === index) {
+            const eq = document.createElement('span');
+            eq.className = 'vp-eq';
+            eq.innerHTML = '<i></i><i></i><i></i>';
+            card.append(eq);
+          }
+          const dur = document.createElement('div');
+          dur.className = 'vp-qdur';
+          dur.textContent = fmtDur(track && track.durationSec);
+          card.append(dur);
+          card.addEventListener('click', () => onPick(i));
+          cards.append(card);
         });
         line.append(lab, cards);
-        (host || qsublist).append(line);
+        qsublist.append(line);
         return line;
       };
 
@@ -3370,7 +3397,9 @@ window.__ModuleLoader__.load({
               map.set(dir, {
                 key: dir,
                 name: baseOf(dir) || '未命名专辑',
-                cover: (albumSource === 'local' ? '/vinyl-widget/local/cover?path=' : '/music/cover?path=') + encodeURIComponent(track.path),
+                cover: albumSource !== 'local'
+                  ? '/music/cover?path=' + encodeURIComponent(track.path)
+                  : (track.hasCover ? '/vinyl-widget/local/cover?path=' + encodeURIComponent(track.path) : '/vinyl-widget/default-cover.jpg'),
                 tracks: [],
               });
             }

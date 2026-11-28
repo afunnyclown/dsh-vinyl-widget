@@ -132,6 +132,17 @@ export function apply(ctx) {
 
   registerLocalLibrary(register, PREFIX);
 
+  const DEFAULT_COVER = new URL('./assets/default-cover.jpg', import.meta.url);
+  register(`${PREFIX}/default-cover.jpg`, async (_req, res) => {
+    try {
+      const data = readFileSync(DEFAULT_COVER);
+      res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': data.length, 'cache-control': 'public, max-age=86400' });
+      res.end(data);
+    } catch {
+      sendJson(res, 404, { error: 'missing' });
+    }
+  });
+
   register(`${PREFIX}/scan`, async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost');
     const raw = String(url.searchParams.get('dir') || '').trim().replace(/^"|"$/g, '');

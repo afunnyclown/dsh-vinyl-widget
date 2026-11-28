@@ -88,14 +88,17 @@ async function readTrack(file) {
     format = meta.format || {};
   } catch { /* unreadable tags: fall back to filename */ }
   const name = file.split(/[\\/]/).pop() || '';
+  const dir = file.slice(0, file.length - name.length).replace(/[\\/]+$/, '');
+  const folderCover = ['cover.jpg', 'cover.jpeg', 'cover.png', 'folder.jpg', 'folder.png', 'front.jpg']
+    .some((cover) => existsSync(join(dir, cover)));
   const track = {
     path: file,
     title: common.title || name.replace(/\.[^.]+$/, ''),
     artist: common.artist || '',
     album: common.album || '',
     durationSec: Number(format.duration) || 0,
-    hasCover: Boolean(common.picture && common.picture.length),
-    dir: file.slice(0, file.length - name.length).replace(/[\\/]+$/, ''),
+    hasCover: Boolean(common.picture && common.picture.length) || folderCover,
+    dir,
   };
   cache.set(file, { stamp, track });
   return track;
