@@ -120,6 +120,8 @@ D:\音乐库\
 
 > **缓存目录只是中间产物**：`audio/`、`cover/`、`exports/`、`lyrics/` 都可删除；导入后的歌曲文件夹（音频+封面+.lrc）已自包含。重复导入会为缺歌词的旧歌补写 .lrc。
 >
+> **缓存导入模式**：`POST /local/import-cache` 的 `mode` 为 `song | album | manual`。`song` 每首一个文件夹；`album` 按 album 元数据分组、曲目用 `NN - 歌名` 编号；`manual` 用 `trackKeys` + `albumName` 合并成一张专辑（顺序按 trackKeys）。预览接口 `GET /local/cache-songs`。
+>
 > **缓存导入结构**：**每首歌一个文件夹**，目录名 `歌手 - 歌名`（无歌手用歌名），音频/歌词同名；封面为文件夹内 `cover.jpg`；去重签名用的是这个目录名。
 >
 > **缓存导入是「移动」不是复制**：默认 `targetDir` = 音乐台 `cacheDir`，导入后删除 `audio/<provider>/<id>.json` 记账并把文件搬进专辑目录，返回 `inPlace:true`；跨盘时才复制+删除源文件。

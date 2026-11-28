@@ -2292,6 +2292,43 @@ window.__ModuleLoader__.load({
         .vp-panel-card.dragging { opacity: .45; }
         .vp-panel-card.drag-over { outline: 2px solid #d1582b; outline-offset: 1px; }
         .vp-panel-icon { color: #d1582b; font-size: 15px; margin-right: 2px; }
+        .vp-import-menu {
+          position: fixed; z-index: 120; display: none; flex-direction: column; min-width: 220px; padding: 6px;
+          border-radius: 10px; background: var(--dsw-alias-bg-layer-1, #fdfcf9); color: inherit;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); box-shadow: 0 18px 44px rgba(0,0,0,.22);
+        }
+        .vp-import-menu.open { display: flex; }
+        .vp-import-menu button {
+          text-align: left; padding: 7px 10px; border: 0; border-radius: 7px; background: transparent; color: inherit;
+          font: inherit; font-size: 12px; cursor: pointer;
+        }
+        .vp-import-menu button:hover { background: color-mix(in srgb, #d1582b 12%, transparent); }
+        .vp-modal {
+          position: fixed; inset: 0; z-index: 130; display: flex; align-items: center; justify-content: center;
+          background: rgba(0,0,0,.28); backdrop-filter: blur(2px);
+        }
+        .vp-modal-panel {
+          width: min(560px, calc(100vw - 40px)); max-height: 80vh; display: flex; flex-direction: column;
+          border-radius: 14px; background: var(--dsw-alias-bg-layer-1, #fdfcf9); color: inherit;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); box-shadow: 0 24px 60px rgba(0,0,0,.3);
+        }
+        .vp-wrap.vp-dark .vp-modal-panel { background: #1e1b17; border-color: rgba(255,255,255,.14); }
+        .vp-modal-head { padding: 14px 16px 8px; font-size: 13px; font-weight: 600; }
+        .vp-modal-list { overflow: auto; padding: 0 8px; }
+        .vp-modal-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 7px; cursor: pointer; font-size: 12px; }
+        .vp-modal-row:hover { background: color-mix(in srgb, var(--dsw-alias-text-1, #1c1a17) 5%, transparent); }
+        .vp-modal-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .vp-modal-album { flex: none; opacity: .55; font-size: 11px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .vp-modal-foot { display: flex; gap: 8px; align-items: center; padding: 10px 16px 14px; }
+        .vp-modal-foot input {
+          flex: 1 1 auto; min-width: 0; height: 28px; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 12px;
+          border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.14)); background: transparent; color: inherit;
+        }
+        .vp-modal-foot button {
+          height: 28px; padding: 0 12px; border-radius: 8px; font: inherit; font-size: 12px; cursor: pointer;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); background: transparent; color: inherit;
+        }
+        .vp-modal-primary { border-color: #d1582b !important; background: #d1582b !important; color: #fff !important; }
         .vp-note {
           position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
           z-index: 95; padding: 8px 16px; border-radius: 999px;
@@ -4165,10 +4202,11 @@ window.__ModuleLoader__.load({
           }
         } catch { /* ignore */ }
       };
-      const importCache = async () => {
+      const importCache = async (mode, extra = {}) => {
         const btn = wrap.querySelector('.vp-local-import');
         if (!btn || btn.dataset.busy === '1') return;
         btn.dataset.busy = '1';
+        const label = btn.textContent;
         btn.textContent = '导入中…';
         try {
           let seen = {};
@@ -4177,7 +4215,7 @@ window.__ModuleLoader__.load({
           const res = await fetch('/vinyl-widget/local/import-cache', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ targetDir: target, seen }),
+            body: JSON.stringify({ ...extra, mode, targetDir: target, seen }),
           });
           const json = await res.json();
           if (!json || !json.ok) {
@@ -4194,11 +4232,104 @@ window.__ModuleLoader__.load({
           showPageNote('导入失败：' + (error && error.message ? error.message : error));
         } finally {
           btn.dataset.busy = '0';
-          btn.textContent = '导入缓存';
+          btn.textContent = label;
         }
       };
+
+      const importMenu = document.createElement('div');
+      importMenu.className = 'vp-import-menu';
+      [['song', '逐首导入（每首歌一个文件夹）'], ['album', '按专辑导入（自动分组）'], ['manual', '选择歌曲合并为专辑…']].forEach(([mode, text]) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.textContent = text;
+        item.addEventListener('click', () => {
+          closeImportMenu();
+          if (mode === 'manual') { void openManualImport(); return; }
+          void importCache(mode);
+        });
+        importMenu.append(item);
+      });
+      wrap.append(importMenu);
+      const closeImportMenu = () => importMenu.classList.remove('open');
+      document.addEventListener('pointerdown', (ev) => {
+        if (!importMenu.classList.contains('open')) return;
+        const path = ev.composedPath();
+        if (!path.includes(importMenu) && !path.includes(wrap.querySelector('.vp-local-import'))) closeImportMenu();
+      }, true);
+
+      const openManualImport = async () => {
+        let seen = {};
+        try { seen = JSON.parse(localStorage.getItem(seenKey) || '{}') || {}; } catch { seen = {}; }
+        let songs = [];
+        try {
+          const res = await fetch('/vinyl-widget/local/cache-songs?seen=' + encodeURIComponent(JSON.stringify(seen)), { cache: 'no-store' });
+          const json = await res.json();
+          songs = (json && json.songs) || [];
+        } catch { songs = []; }
+        if (!songs.length) { showPageNote('音乐台缓存里没有可导入的歌曲'); return; }
+
+        const modal = document.createElement('div');
+        modal.className = 'vp-modal';
+        const panel = document.createElement('div');
+        panel.className = 'vp-modal-panel';
+        const head = document.createElement('div');
+        head.className = 'vp-modal-head';
+        head.textContent = '从缓存合并为专辑（' + songs.length + ' 首可选）';
+        const list = document.createElement('div');
+        list.className = 'vp-modal-list';
+        const checked = new Set();
+        songs.forEach((song) => {
+          const row = document.createElement('label');
+          row.className = 'vp-modal-row';
+          const box = document.createElement('input');
+          box.type = 'checkbox';
+          box.addEventListener('change', () => {
+            if (box.checked) checked.add(song.key); else checked.delete(song.key);
+          });
+          const name = document.createElement('span');
+          name.className = 'vp-modal-name';
+          name.textContent = (song.artist ? song.artist + ' - ' : '') + song.title;
+          const album = document.createElement('span');
+          album.className = 'vp-modal-album';
+          album.textContent = song.album || '';
+          row.append(box, name, album);
+          list.append(row);
+        });
+        const foot = document.createElement('div');
+        foot.className = 'vp-modal-foot';
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.placeholder = '专辑名';
+        const albumOfFirst = (songs.find((song) => song.album) || {}).album || '我的专辑';
+        nameInput.value = albumOfFirst;
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.textContent = '取消';
+        cancel.addEventListener('click', () => modal.remove());
+        const confirm = document.createElement('button');
+        confirm.type = 'button';
+        confirm.className = 'vp-modal-primary';
+        confirm.textContent = '导入';
+        confirm.addEventListener('click', () => {
+          const keys = [...checked];
+          if (!keys.length) { showPageNote('请先勾选要导入的歌曲'); return; }
+          const albumName = (nameInput.value || '').trim() || albumOfFirst;
+          modal.remove();
+          void importCache('manual', { trackKeys: keys, albumName, coverKey: keys[0] });
+        });
+        foot.append(nameInput, cancel, confirm);
+        panel.append(head, list, foot);
+        modal.append(panel);
+        wrap.append(modal);
+      };
+
       const importBtn = wrap.querySelector('.vp-local-import');
-      if (importBtn) importBtn.addEventListener('click', () => { void importCache(); });
+      if (importBtn) importBtn.addEventListener('click', () => {
+        const rect = importBtn.getBoundingClientRect();
+        importMenu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 300)) + 'px';
+        importMenu.style.top = (rect.bottom + 6) + 'px';
+        importMenu.classList.toggle('open');
+      });
       const loadFolders = async () => {
         try {
           const res = await fetch('/vinyl-widget/local/folders', { cache: 'no-store' });

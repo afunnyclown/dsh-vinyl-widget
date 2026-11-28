@@ -10,7 +10,7 @@ import { readFileSync, statSync, createReadStream, readdirSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { addLocalFolder, registerLocalLibrary } from './local-library.js';
-import { importFromCache } from './cache-import.js';
+import { importFromCache, listCacheSongs } from './cache-import.js';
 import { fileURLToPath } from 'node:url';
 
 const NAME = 'dsh-vinyl-widget';
@@ -133,6 +133,32 @@ export function apply(ctx) {
 
   registerLocalLibrary(register, PREFIX);
 
+  register(`${PREFIX}/local/cache-songs`, async (req, res) => {
+    const url = new URL(req.url || '/', 'http://localhost');
+    let seen = {};
+    if (url.searchParams.get('seen')) {
+      try { seen = JSON.parse(url.searchParams.get('seen')); } catch { seen = {}; }
+    }
+    try {
+      const result = listCacheSongs({ seen });
+      sendJson(res, 200, {
+        ok: true,
+        cacheDir: result.cacheDir,
+        songs: result.songs.map((row) => ({
+          key: row.key,
+          provider: row.provider,
+          id: row.id,
+          title: row.title,
+          artist: row.artist,
+          album: row.album,
+          hasCover: row.hasCover,
+        })),
+      });
+    } catch (error) {
+      sendJson(res, 500, { ok: false, error: String(error && error.message ? error.message : error) });
+    }
+  });
+
   register(`${PREFIX}/local/import-cache`, async (req, res) => {
     if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }); return; }
     const body = await new Promise((resolvePromise) => {
@@ -144,7 +170,14 @@ export function apply(ctx) {
       req.on('error', () => resolvePromise({}));
     });
     try {
-      const result = importFromCache({ targetDir: body && body.targetDir, seen: body && body.seen });
+      const result = importFromCache({
+        mode: body && body.mode,
+        targetDir: body && body.targetDir,
+        seen: body && body.seen,
+        trackKeys: body && body.trackKeys,
+        albumName: body && body.albumName,
+        coverKey: body && body.coverKey,
+      });
       if (result && result.target && result.imported > 0) {
         try { addLocalFolder(result.target); } catch { /* ignore */ }
       }
