@@ -1,6 +1,6 @@
 {
   "name": "dsh-vinyl-widget",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A floating vinyl widget plus a full record page for DeepSeek Harness: disc styles, cover library, local album import/playback, dual queues and synced lyrics.",
   "type": "module",
   "main": "./index.js",

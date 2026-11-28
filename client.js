@@ -2243,6 +2243,10 @@ window.__ModuleLoader__.load({
         .vp-settings-pop.open { display: block; }
         .vp-wrap.vp-dark .vp-settings-pop { background: #1e1b17; border-color: rgba(255,255,255,.14); box-shadow: 0 16px 40px rgba(0,0,0,.5); }
         .vp-set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 12.5px; }
+        .vp-set-ver {
+          margin-top: 2px; padding-top: 6px; border-top: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.1));
+          font-size: 10.5px; opacity: .5; text-align: right; letter-spacing: .02em;
+        }
         .vp-toggle {
           flex: none; width: 34px; height: 18px; border-radius: 9px; cursor: pointer; position: relative;
           border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.2)); background: transparent;
@@ -2692,6 +2696,7 @@ window.__ModuleLoader__.load({
               <button type="button" data-loopmode="one">单曲循环</button>
             </span>
           </div>
+          <div class="vp-set-ver" data-plugin-ver>dsh-vinyl-widget</div>
         </div>
         <div class="vp-lyric">
           <div class="vp-lyric-main"></div>
@@ -4097,6 +4102,16 @@ window.__ModuleLoader__.load({
       });
 
       /* 音乐台版本 */
+      const loadPluginVersion = async () => {
+        const node = wrap.querySelector('[data-plugin-ver]');
+        if (!node) return;
+        try {
+          const res = await fetch('/vinyl-widget/version', { cache: 'no-store' });
+          const json = await res.json();
+          if (json && json.version) node.textContent = 'dsh-vinyl-widget v' + json.version;
+        } catch { /* ignore */ }
+      };
+
       const loadVersion = async () => {
         try {
           const res = await fetch('/vinyl-widget/music-version', { cache: 'no-store' });
@@ -4115,6 +4130,7 @@ window.__ModuleLoader__.load({
       const lyricTimer = setInterval(lyricTick, 250);
       void loadQueue();
       void loadVersion();
+      void loadPluginVersion();
       void loadAlbums();
       refresh();
       return () => {

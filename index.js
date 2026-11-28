@@ -132,6 +132,15 @@ export function apply(ctx) {
 
   registerLocalLibrary(register, PREFIX);
 
+  register(`${PREFIX}/version`, async (_req, res) => {
+    try {
+      const pkg = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'package.json'), 'utf8'));
+      sendJson(res, 200, { ok: true, version: String(pkg.version || ''), name: String(pkg.name || '') });
+    } catch {
+      sendJson(res, 200, { ok: true, version: '', name: 'dsh-vinyl-widget' });
+    }
+  });
+
   const DEFAULT_COVER = new URL('./assets/default-cover.jpg', import.meta.url);
   register(`${PREFIX}/default-cover.jpg`, async (_req, res) => {
     try {
