@@ -1,0 +1,173 @@
+# AGENTS.md
+
+`dsh-vinyl-widget` — DeepSeek Harness（DSH）的悬浮黑胶唱片插件，附带一页完整的「唱片」页面（样式库、封面库、本地专辑、双队列、歌词）。
+
+**AGENT 的任务**：帮助维护、修复、更新这个插件；改代码前先读本文件与 README。
+
+---
+
+## 边界
+
+✅ **总是做**
+
+- **改任何界面/交互前，先读本文件「音源所有权」与「踩坑」两节**：本地播放器与音乐台是两套音源，几乎所有“不同步/串台/切不了”的 bug 都出在这条边界上。
+- **改完 `client.js` 必须 `node --check`**，并在本地用 mock harness 实际渲染确认（见「验证」），不要只靠肉眼读代码。
+- **每次改动通过验证立即 `git commit`**，message 用中文写清这一步做了什么，方便回退。
+- **同步更新文档**：改路由/存储/功能时更新 README 的对应章节；改公开行为时更新 CHANGELOG。
+- **改宿主（`index.js` / `local-library.js`）后要重挂插件**：`plugin_manager` 关闭再开启，或重启 DSH；只刷新页面不会加载新宿主代码。
+- **改 `package.json` 的 `files` 时把所有运行必需文件列全**（`local-library.js`、`assets/` 曾漏过，会导致打包安装缺文件）。
+
+🚫 **不要做**
+
+- **不要在设置页重复放「唱片」分区**：所有设置只存在于侧边栏「唱片」页，设置页不注册 section。
+- **不要出现「交互预览」「预览」字样**：右上角只有深色/浅色主题切换，这是用户明确要求。
+- **不要提交 `node_modules/`**；依赖写进 `package.json` + `pnpm-lock.yaml`。
+- **不要直接搬音乐台（AGPL-3.0）的代码**：本地音源用 MIT 的 `music-metadata` 自己实现；内置唱片/封面图片是 PNGimg CC BY-NC 4.0，只用于图片，授权见 `docs/credits.md`。
+- **不要假设页面只挂载一次**：DSH 的 React 可能重复挂载，播放状态必须走单例（见下）。
+
+---
+
+## 命令
+
+```bash
+# 语法检查（没有构建步骤，client.js 直接加载）
+node --check client.js
+node --check index.js
+node --check local-library.js
+
+# 本地依赖（宿主扫描标签用）
+pnpm install
+
+# 打包内容自检（可选，验证 files 字段）
+pnpm pack && tar -tzf dsh-vinyl-widget-*.tgz | head
+
+# 安装到本机 DSH profile 后必须 F5；宿主改动需重启 DSH
+```
+
+---
+
+## 架构
+
+```text
+index.js               Host 入口：静态资源、scan/file、music-version、挂载本地音源
+local-library.js       Host 本地音源：文件夹配置、扫描、封面、歌词、Range 音频流
+client.js              Client（浏览器）：悬浮唱片 + 唱片页 + 本地播放器 + 双队列 + 歌词
+assets/default-cover.jpg   无封面时的默认专辑图
+styles/ covers/        内置碟面/封面库（index.json + 图片）
+docs/                  credits、设计说明
+```
+
+### Host 路由（全部仅 127.0.0.1、只读）
+
+| 路由 | 说明 |
+|---|---|
+| `GET /vinyl-widget/styles.json`、`/styles/<file>` | 内置碟面 |
+| `GET /vinyl-widget/covers.json`、`/covers/<file>` | 内置封面 |
+| `GET /vinyl-widget/scan?dir=`、`/file?path=` | 目录导入图片（不递归、≤25MB） |
+| `GET /vinyl-widget/music-version` | 探测音乐台版本 |
+| `GET/POST /vinyl-widget/local/folders` | 本地专辑文件夹 增删查 |
+| `GET /vinyl-widget/local/library?refresh=1` | 扫描曲库 |
+| `GET /vinyl-widget/local/cover?path=` | 内嵌封面 → 同目录 cover.jpg 回退 |
+| `GET /vinyl-widget/local/lyrics?path=` | 同名 .lrc → 内嵌歌词 |
+| `GET /vinyl-widget/local/audio?path=` | 音频流（Range，可拖动进度） |
+| `GET /vinyl-widget/default-cover.jpg` | 默认封面 |
+
+### Client 结构
+
+```text
+factory 作用域
+├─ VinylCore            共享状态：playing / track / artwork / lyric / toggle / step
+├─ LocalState           window 单例：owns / audio / queue / index / track / play
+├─ apply(ctx)
+│  ├─ 悬浮唱片（shadow DOM）：拖动、缩放、点击播放/暂停、歌词贴片
+│  └─ 唱片页：歌词、四栏布局、专辑区、播放队列 + 音乐台队列
+└─ registerPanel(ctx)   悬浮唱片的挂载逻辑
+```
+
+关键：`VinylCore` 与 `LocalState` 必须留在 **factory 作用域**（两者都被 `registerPanel` 和页面使用）；放进 `apply` 里会导致 `VinylCore is not defined`。
+
+---
+
+## 音源所有权（最重要）
+
+本地播放器与音乐台是两套独立音源，靠所有权隔离：
+
+| 状态 | 页面标题/歌词 | 悬浮唱片 | 页面 ◀◀ ⏸ ▶▶ |
+|---|---|---|---|
+| `LocalState.owns = true` | 本地曲目 / 本地歌词 | 本地 | 本地队列 |
+| 所有权为假 + 关联开 | 音乐台 `mediaSession` / 在线歌词 | 音乐台 | 音乐台 |
+| 关联关 | 只允许本地 | 只显示本地 | 本地 |
+
+规则：
+
+1. `playLocal()` 置 `LocalState.owns = true`，并暂停/静音音乐台（API → 面板暂停按钮 → 深度遍历 shadow/iframe 的 audio）；
+2. 350ms 后若音乐台仍 `playing`，调用 `setLeader(false)` 冻结；
+3. 点「音乐台」队列、点音乐台界面、或本地暂停后音乐台开播 → 交还所有权并 `setLeader(true)`；
+4. 本地播放期间，音乐台的播放事件会被立即暂停，防止抢音；
+5. 关掉「关联音乐插件」：暂停+静音音乐台、停止轮询、隐藏音乐台区块。
+
+⚠️ 改动这里必须同时检查：页面 `refresh()`、悬浮唱片 `paint()`、`toggle()/step()`、`loadQueue()`、歌词 tick、`localAudio` 的 ended 处理。
+
+---
+
+## 踩坑记录
+
+### 1. 两个 UI 状态不同步
+
+- 现象：悬浮唱片显示/控制与页面不一致。
+- 原因：两套实现各自读 DOM / `mediaSession`；且页面可能重复挂载，拿到的是另一份 `localOwns/localAudio`。
+- 做法：状态与操作全部走 `VinylCore` + `LocalState` 单例；两个 UI 只做渲染，禁止再各自维护播放判断。
+
+### 2. 本地播放时音乐台歌词串台
+
+- 原因：音乐台队列每 1.2s 同步一次，会调用 `loadLyricFor()` 把歌词源切回音乐台；悬浮窗还会读 `.mp-composer-lyrics` 的 DOM。
+- 做法：`localOwns` 期间 `loadLyricFor` 直接 return；歌词源标记 `local`，没有 `.lrc` 时显示空，不回退 DOM。
+
+### 3. 音乐台“静音了但还在播”
+
+- 原因：面板音频可能在 shadow DOM / iframe，`document.querySelectorAll('audio')` 找不到；`pause()` 也可能被状态机恢复。
+- 做法：`deepCollect()` 递归 shadow/iframe；API `pause()` + 界面暂停按钮 + 音频静音；仍不行则 `setLeader(false)`。
+
+### 4. 页面高度/布局
+
+- 页面是 `position: fixed` 锚定内容区，禁止整页滚动；
+- `.vp-wrap` 是 flex column，`.vp-grid` 不能 `flex: 1 1 auto` 撑满（会把底部队列挤出屏幕）；用 `flex: 0 1 auto`；
+- 三栏卡片等高；底部两行队列卡片尺寸必须一致（228px 宽、44px 封面、13px 曲名）。
+
+### 5. 定时器与样式库闪烁
+
+- 画廊重建前先比较内容签名，build-then-swap；不要每 900ms 无条件重建；
+- 样式/封面库图片存 IndexedDB（上限各 100 张），localStorage 只存索引和当前选择。
+
+### 6. 歌词
+
+- 本地歌词只认同名 `.lrc` / 内嵌（ID3 USLT、FLAC LYRICS、M4A ©lyr）；
+- 必须带时间轴才会滚动；纯文本不显示；
+- 切回音乐台时要清空 `window.__dshVinylLyric` 并恢复面板歌词源。
+
+### 7. 宿主改动
+
+- 改 `index.js` / `local-library.js` 后 F5 无效，必须重挂插件或重启 DSH；
+- `package.json` 的 `files` 必须包含 `local-library.js` 与 `assets/`。
+
+---
+
+## 验证
+
+1. **语法**：三个 `node --check`；
+2. **mock harness**：在临时目录写一个 HTML，mock `window.__dshMusicPlayer`、`fetch`、`React` 与 `__ModuleLoader__`，引入 `client.js`，用浏览器工具打开截图并看 console；
+3. **真实环境**：F5 → 专辑栏加文件夹 → 播放 → 检查：
+   - 音乐台是否停下（页面/悬浮均不串台）；
+   - 标题、歌手、歌词是否来自本地；
+   - ◀◀ ▶▶ 是否切本地队列；
+   - 悬浮唱片点击是否暂停/继续本地；
+4. **打包自检**：`pnpm pack` 后确认 `local-library.js`、`assets/` 在包里。
+
+---
+
+## 参考
+
+- [README](README.md) — 功能、安装、代码结构、权限模型
+- [CHANGELOG](CHANGELOG.md)
+- [授权说明](docs/credits.md) — 内置图片为 CC BY-NC 4.0，代码 MIT
+- 音乐台上游：https://github.com/Aliboder/dsh-music-panel （AGPL-3.0，仅通过公开 HTTP 接口集成，不复制其代码）

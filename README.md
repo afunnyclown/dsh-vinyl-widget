@@ -187,6 +187,9 @@ dsh-vinyl-widget/
 
 ## 开发
 
+维护与扩展说明见 [AGENTS.md](AGENTS.md)（架构、音源所有权、踩坑记录、验证流程）。
+
+
 无构建步骤：改 `client.js` 后 F5 即可；改宿主（`index.js` / `local-library.js`）需要重启 DSH 或重挂插件。
 
 ```bash
