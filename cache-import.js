@@ -75,6 +75,22 @@ function seenIndex(seen) {
   return out;
 }
 
+/** 播放队列（playback.json）里的在线歌曲元数据：平台:id -> 标题/歌手/专辑。 */
+function queueMeta(musicDir) {
+  const out = new Map();
+  const playback = readJson(join(musicDir, 'playback.json'));
+  const queue = playback && Array.isArray(playback.queue) ? playback.queue : [];
+  for (const item of queue) {
+    if (!item || typeof item.path !== 'string' || !item.path.startsWith('online:')) continue;
+    out.set(item.path, {
+      title: String(item.title || '').trim(),
+      artist: String(item.artist || '').trim(),
+      album: String(item.album || '').trim(),
+    });
+  }
+  return out;
+}
+
 function lyricMeta(musicDir) {
   const out = new Map();
   const parsed = readJson(join(musicDir, 'lyric-states.json'));
@@ -169,6 +185,7 @@ export function importFromCache(options = {}) {
   const targetRoot = resolve(expandHome(options.targetDir) || join(homedir(), 'Music', 'vinyl-import'));
   const seen = seenIndex(options.seen);
   const meta = lyricMeta(musicDir);
+  const queued = queueMeta(musicDir);
 
   if (!existsSync(audioRoot)) {
     return { ok: true, target: targetRoot, imported: 0, skipped: 0, withCover: 0, withLyrics: 0, groups: 0, reason: '音乐台缓存为空' };
@@ -185,11 +202,12 @@ export function importFromCache(options = {}) {
       const id = basename(entry.name, extname(entry.name));
       const key = 'online:' + provider.name + ':' + id;
       const fromSeen = seen.get(key) || null;
+      const fromQueue = queued.get(key) || null;
       const fromLyric = meta.get(key) || null;
-      const title = (fromSeen && fromSeen.title) || (fromLyric && fromLyric.title) || '';
+      const title = (fromSeen && fromSeen.title) || (fromQueue && fromQueue.title) || (fromLyric && fromLyric.title) || '';
       if (!title) continue; // 没有歌名就跳过，避免把平台 id 当文件名
-      const artist = (fromSeen && fromSeen.artist) || (fromLyric && fromLyric.artist) || '';
-      const album = (fromSeen && fromSeen.album) || (fromLyric && fromLyric.album) || '';
+      const artist = (fromSeen && fromSeen.artist) || (fromQueue && fromQueue.artist) || (fromLyric && fromLyric.artist) || '';
+      const album = (fromSeen && fromSeen.album) || (fromQueue && fromQueue.album) || (fromLyric && fromLyric.album) || '';
       rows.push({ provider: provider.name, id, file: join(providerDir, entry.name), ext, title, artist, album, key });
     }
   }
