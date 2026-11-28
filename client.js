@@ -754,8 +754,10 @@ window.__ModuleLoader__.load({
         const list = [...document.querySelectorAll('audio')]
           .filter((a) => linkOn() || !/\/music\/stream/.test(a.currentSrc || a.src || ''));
         if (!list.length) return null;
-        return list.find((a) => /\/music\/stream|\/vinyl-widget\/local\/audio/.test(a.currentSrc || a.src || ''))
+        return list.find((a) => !a.paused && /\/music\/stream|\/vinyl-widget\/local\/audio/.test(a.currentSrc || a.src || ''))
           || list.find((a) => !a.paused)
+          || list.find((a) => /\/vinyl-widget\/local\/audio/.test(a.currentSrc || a.src || ''))
+          || list.find((a) => /\/music\/stream/.test(a.currentSrc || a.src || ''))
           || list[0];
       }
 
@@ -781,7 +783,7 @@ window.__ModuleLoader__.load({
       function localTrackInfo() {
         const local = [...document.querySelectorAll('audio')]
           .find((audio) => /\/vinyl-widget\/local\/audio/.test(audio.currentSrc || audio.src || ''));
-        if (!local) return null;
+        if (!local || local.paused) return null;
         const track = window.__dshVinylLocal && window.__dshVinylLocal.track;
         if (!track) return null;
         return { title: track.title || '', artist: track.artist || '', cover: '' };
@@ -911,6 +913,7 @@ window.__ModuleLoader__.load({
         const local = [...document.querySelectorAll('audio')]
           .find((audio) => /\/vinyl-widget\/local\/audio/.test(audio.currentSrc || audio.src || ''));
         if (!local) return null;
+        if (local.paused) return null;
         const state = window.__dshVinylLyric;
         if (!state || !Array.isArray(state.lines) || !state.lines.length) return '';
         const now = local.currentTime || 0;
@@ -3455,10 +3458,14 @@ window.__ModuleLoader__.load({
       const markCurrentTrack = () => {
         const p = vinylPlayer();
         let path = '';
-        try {
-          const snap = p && typeof p.getSnapshot === 'function' ? p.getSnapshot() : null;
-          if (snap && snap.index >= 0 && snap.queue) path = (snap.queue[snap.index] || {}).path || '';
-        } catch { /* ignore */ }
+        if (localOwns && localQueue[localIndex]) {
+          path = localQueue[localIndex].path || '';
+        } else {
+          try {
+            const snap = p && typeof p.getSnapshot === 'function' ? p.getSnapshot() : null;
+            if (snap && snap.index >= 0 && snap.queue) path = (snap.queue[snap.index] || {}).path || '';
+          } catch { /* ignore */ }
+        }
         if (!path) return;
         const dir = dirOf(path);
         if (dir && dir !== selectedAlbum && albums.some((a) => a.key === dir)) {
@@ -3727,6 +3734,13 @@ window.__ModuleLoader__.load({
             try { el.pause(); } catch { /* ignore */ }
             const p = vinylPlayer();
             if (p && typeof p.pause === 'function') { try { p.pause(); } catch { /* ignore */ } }
+            return;
+          }
+          if (localOwns && localAudio.paused) {
+            localOwns = false;
+            try { window.__dshVinylLyric = null; } catch { /* ignore */ }
+            try { el.muted = false; } catch { /* ignore */ }
+            renderPanelList();
             return;
           }
           if (localOwns && !localAudio.paused) {

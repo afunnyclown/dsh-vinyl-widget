@@ -2,193 +2,199 @@
 
 [![GitHub](https://img.shields.io/badge/GitHub-afunnyclown%2Fdsh--vinyl--widget-24292f?logo=github)](https://github.com/afunnyclown/dsh-vinyl-widget)
 
-给 DeepSeek Harness 挂一张**悬浮黑胶唱片**：浮在界面最上层，跟着音乐台一起转，点一下就能播放 / 暂停。
+给 DeepSeek Harness 挂一张**悬浮黑胶唱片**，并在侧边栏提供一页完整的「唱片」页面：
+唱片画面、样式/封面库、**本地专辑库**、双播放队列、歌词字幕，全部在这一页里完成。
 
 ![悬浮唱片](docs/vinyl.png)
 
-- 可拖动、可缩放（48–640px），位置和尺寸都记住；
-- 三种出厂碟面 + 自定义碟面，碟面库最多 100 套，支持填文件夹路径批量导入；
-- 封面库最多 100 张（内置 6 张 + 自己导入），同样支持文件夹导入；
-- 唱臂可开关，播放时落针、暂停时抬起；
-- 设置页在**设置 → 唱片**，独立一栏，改动即时生效。
+- 悬浮唱片可拖动、缩放（48–640px）、换碟面/标贴、开关唱臂，位置与尺寸都会记住；
+- 侧边栏「唱片」页：歌词、唱片、设置、专辑四个区域，可拖动分隔条调整宽度；
+- **本地音源**：不依赖音乐台也能导入自己的专辑文件夹并播放（自带扫描/封面/流式播放/歌词）；
+- **双队列**：插件本地队列 + 音乐台队列，自动互斥（谁在放控制谁）；
+- 支持深色/浅色主题、专辑拖拽排序、右键选曲、循环模式。
 
-## 安装
+## 功能指引
 
-> 路径随你放，**没有固定目录要求**。下面的 `<你的目录>` 换成自己 clone / 解压的位置即可。
-
-### 方式 A：插件管理器（最简单）
-
-```
-设置 → 插件 → 安装插件
-  ├─ 填 Git 地址： https://github.com/afunnyclown/dsh-vinyl-widget
-  └─ 或选择本地目录（先按方式 B 把仓库弄到本地）
-```
-
-### 方式 B：git clone 到任意位置
-
-```bash
-git clone https://github.com/afunnyclown/dsh-vinyl-widget.git
-```
-
-然后在插件管理器里选这个目录；如果装了 `dsh` CLI，也可以直接：
-
-```bash
-# Windows
-dsh plugin add "C:\Users\me\plugins\dsh-vinyl-widget"
-# macOS / Linux
-dsh plugin add "/Users/me/plugins/dsh-vinyl-widget"
-```
-
-### 方式 C：zip 解压
-
-下载 Release 里的 `dsh-vinyl-widget-<version>.zip` → 解压到任意目录 → 插件管理器选该目录。
-
-### 装完
-
-刷新页面（F5），设置左侧出现「唱片」即为成功。
-
-### 卸载
-
-```bash
-dsh plugin remove dsh-vinyl-widget
-```
-
-或在插件管理器里移除该 bundle。
-
-> **依赖**：建议先安装音乐台 `dsh-music-panel`；没有它时唱片能显示、能换样式，但播放/歌词/队列不可用。
-
-## 使用
-
-### 悬浮唱片
+### 1. 悬浮唱片
 
 | 操作 | 效果 |
 |---|---|
-| 单击 | 播放 / 暂停（驱动音乐台自己的播放器） |
+| 单击 | 播放 / 暂停（自动分辨当前在放的是本地还是音乐台） |
 | 拖动 | 换位置（记住） |
 | 滚轮 | 缩放 48–640px（记住） |
 | 双击 | 回到右下角默认位置 |
-| 右键 | **直接打开设置 → 唱片**（尺寸、样式、封面、唱臂都在那里） |
-| 悬停右上角 ☰ | 打开**播放队列**窗口：列出当前队列（封面/曲名/歌手/时长），点一行切歌 |
-| 悬停 | 显示当前曲名与歌手 |
+| 右键 | 打开「唱片」页 |
+| 悬停 | 显示当前曲名、歌手、歌词 |
 
-### 设置 → 唱片
+悬浮唱片底部标题/歌词在本地播放时读本地曲目，在音乐台播放时读音乐台元数据；关掉「关联音乐插件」后只显示本地内容。
 
-页面按标题分六块：
+### 2. 侧边栏「唱片」页
 
-| 分组 | 内容 |
+```
+歌词（大字，本地/音乐台自动切换）
+┌ 唱片卡 ┐ ┌ 样式 01 / 封面 02 / 悬浮窗 03 ┐ ┌ 专辑 04 ┐
+│ 唱片画面│ │ 样式库、封面库、文件夹导入     │ │ 文件夹行 │
+│ 控制/转速│ │ 悬浮窗尺寸/位置/唱臂/歌词开关 │ │ 封面网格 │
+└────────┘ └───────────────────────────────┘ │ 曲目列表 │
+♪ 播放队列（专辑卡片，右键选曲）              └─────────┘
+♪ 音乐台（音乐台当前队列）
+```
+
+- **拖分隔条**调整左栏 / 专辑栏宽度，宽度本地记忆；
+- 专辑网格**滚轮滚动**、**拖动排序**（顺序本地记忆）；
+- 点专辑一次 = 选中并展开曲目；再点一次 = 播放整张；
+- 专辑卡片**右键** = 弹出曲目菜单，直接选曲播放；
+- 底部「播放队列」显示本地专辑卡片；「音乐台」显示音乐台当前队列。
+
+### 3. 右上角 ⚙ 播放设置
+
+| 项 | 说明 |
 |---|---|
-| **启用** | 在界面显示（开关）、播放控制（播放/暂停）、音乐台状态（已连接 / 未检测到） |
-| **大小** | 尺寸滑杆 48–640px，右侧数值胶囊 |
-| **样式** | 碟面（黑胶 / 银盘 / 霓虹 / 自定义）、样式库、文件夹批量导入 |
-| **封面** | 封面图（整张碟面图）、专辑封面（中心标贴）、封面库、文件夹批量导入 |
-| **唱臂** | 显示唱臂开关 |
+| **关联音乐插件** | 开 = 自动上线音乐台（读队列、同步歌词、控制播放）；关 = 硬断开：暂停音乐台、暂停并静音它的音频、隐藏音乐台区块与状态行 |
+| **本地播放** | 顺序 / 列表循环 / 单曲循环（作用于本地播放器，并尽量同步给音乐台） |
 
-> 「启用」里还有「歌词」开关：开启后唱片下方显示当前曲名与音乐台正在唱的那句歌词（直接读音乐台的 `.mp-composer-lyrics`，与它同帧同步；音乐台关掉「作曲栏歌词」时这里只显示曲名）。
-| **位置** | 回到右下角、重置全部 |
+### 4. 导入本地专辑
 
-> 「封面图」和「专辑封面」是两件事：前者替换**整张碟面**（圆形裁切、随播放旋转），后者只换**中心标贴**；碟面图存在时会盖住标贴。
+在「专辑 → 文件夹」填入**父目录**，点「添加」或回车：
 
-## 依赖
+```
+D:\音乐库\
+├─ 专辑 A\            ← 一个子文件夹 = 一张专辑
+│  ├─ 01 - 歌名.flac
+│  ├─ 02 - 歌名.flac
+│  ├─ cover.jpg       ← 可选，没有就用内嵌封面，再没有用默认封面
+│  └─ 01 - 歌名.lrc   ← 可选，每首歌同名歌词
+└─ 专辑 B\
+```
 
-| 依赖 | 是否必需 | 说明 |
-|---|---|---|
-| DSH 0.2.x（含 `webServer` 服务） | 必需 | 宿主半区注册静态资源与目录读取接口 |
-| **音乐台 `dsh-music-panel`** | 功能依赖 | 播放/暂停、当前歌曲、专辑封面都来自它 |
-| React + `slots`（DSH 自带） | 必需 | 注册设置页分区 |
+- 支持格式：`mp3 / flac / m4a / ogg / opus / wav / aac`；
+- 递归子文件夹（最多 8 层、5000 首）；
+- 专辑名取文件夹名，曲目按文件名自然排序；
+- 文件夹列表保存在 `~/.dsh/vinyl-widget/config.json`，可点「移除」取消。
 
-只装本插件也能用：唱片会显示、能换样式和封面，但点击不会控制播放（提示「先在音乐台里放一首」），也没有当前歌曲信息。设置页的「音乐台」行会显示是否检测到。
+### 5. 歌词
 
-## 目录结构
+| 来源 | 说明 |
+|---|---|
+| 同名 `.lrc`（推荐） | 与音频同目录、同文件名，如 `01 - 歌名.lrc` |
+| 内嵌歌词 | MP3 的 ID3 `USLT`、FLAC/OGG 的 `LYRICS`、M4A 的 `©lyr` |
+| 音乐台歌词 | 播放音乐台曲目时走 `/music/lyrics/fetch` |
+
+> 本地歌词必须有时间轴（`[00:12.30]歌词`）才会滚动；无时间轴的纯文本不会显示。
+
+## 安装
+
+### 方式 A：插件管理器
+
+```
+设置 → 插件 → 安装插件 → 填 https://github.com/afunnyclown/dsh-vinyl-widget
+```
+
+### 方式 B：本地目录
+
+```bash
+git clone https://github.com/afunnyclown/dsh-vinyl-widget.git
+dsh plugin add "C:\path\to\dsh-vinyl-widget"
+```
+
+装完刷新页面（F5），侧边栏出现「唱片」即可。
+
+> 依赖：DSH 0.2.x。**音乐台 `dsh-music-panel` 可选**——装了才能用「音乐台队列/在线歌词」；不装也能用本地专辑完整播放。
+
+## 代码结构
 
 ```
 dsh-vinyl-widget/
-├─ package.json        插件清单（bundle patch + client 入口）
-├─ cordis.patch.yml    插入宿主行 id: vinyl-widget
-├─ index.js            宿主半区：静态资源、目录扫描、文件读取
-├─ client.js           浏览器半区：悬浮唱片 + 设置页「唱片」
-├─ styles/             内置碟面库
-│  ├─ index.json       [{ id, name, file }]
-│  └─ neon.png / cream.png / noir.png     1024×1024
-├─ covers/             内置封面库
-│  ├─ index.json       [{ id, name, file }]
-│  └─ aurora.png / sunset.png / abyss.png / sakura.png / graphite.png / lime.png   512×512
-├─ docs/vinyl.png      README 截图
-├─ README.md / CHANGELOG.md / LICENSE
+├─ package.json         插件清单（bundle patch + client 入口）
+├─ cordis.patch.yml     插入宿主行 id: vinyl-widget
+├─ index.js             宿主半区：静态资源 + 调用本地音源模块
+├─ local-library.js     宿主半区：本地专辑扫描 / 封面 / 歌词 / Range 音频流
+├─ client.js            浏览器半区：悬浮唱片 + 唱片页 + 本地播放器 + 双队列
+├─ assets/
+│  └─ default-cover.jpg 无封面时的默认专辑图
+├─ styles/              内置碟面库（index.json + 图片）
+├─ covers/              内置封面库（index.json + 图片）
+├─ docs/                README 截图、设计说明、授权说明
+└─ README.md / CHANGELOG.md / LICENSE
 ```
 
-## 添加自己的内置样式 / 内置封面
-
-两边是同一套机制，**不用改代码**：
-
-1. 把图片放进对应目录（样式建议 1024×1024，封面 512×512；PNG/JPG/WebP）；
-2. 在 `styles/index.json` 或 `covers/index.json` 里加一行：
-
-   ```json
-   { "id": "my-disc", "name": "我的碟面", "file": "my-disc.png" }
-   ```
-
-3. **重启 DSH**（清单在宿主启动时读取，刷新页面不够）。
-
-约定：
-
-- `file` 只允许 `[a-z0-9._-]`，不要用中文文件名；
-- 内置项在界面上不能删除，用户上传的可以右键删除；
-- 图片会算进插件体积，建议单张压到 300KB 以内。
-
-## 批量导入（本机文件夹）
-
-设置 → 唱片 → 样式库 / 封面库 下方的「文件夹」行：
-
-- 填绝对路径（如 `D:\图片\碟面`），点「导入」；
-- 扫描该目录**当前层**的 `png / jpg / jpeg / webp / gif`，单文件 ≤ 25MB，一次最多 300 个；
-- 逐个压缩入库并显示进度；路径会记住；
-- 两个库各自上限 100 张，到顶会提示。
-
-## 数据与配置
-
-**localStorage**（小配置）：
-
-```
-dsh-vinyl-widget:size / style / on / arm / pos    尺寸、样式、显示、唱臂、位置
-dsh-vinyl-widget:label                            当前中心标贴（dataURL 或内置 URL）
-dsh-vinyl-widget:disc                             当前碟面图（dataURL 或内置 URL）
-dsh-vinyl-widget:covers / :discs                  两个库的 id 列表
-dsh-vinyl-widget:coverDir / :styleDir             上次导入的文件夹路径
-```
-
-**IndexedDB**（`dsh-vinyl-widget` 库，`img` 表）：封面库与样式库的图片本体。旧版本存在 localStorage 里的 dataURL 会在首次加载时自动迁移。
-
-## 宿主路由
+### 宿主路由（全部仅本机回环、只读）
 
 | 路由 | 用途 |
 |---|---|
-| `GET /vinyl-widget/styles.json` | 内置样式清单 |
-| `GET /vinyl-widget/styles/<file>` | 内置样式图片 |
-| `GET /vinyl-widget/covers.json` | 内置封面清单 |
-| `GET /vinyl-widget/covers/<file>` | 内置封面图片 |
-| `GET /vinyl-widget/scan?dir=...` | 列出目录里的图片（目录导入用） |
-| `GET /vinyl-widget/file?path=...` | 读取单张图片（目录导入用） |
+| `GET /vinyl-widget/styles.json` · `/styles/<file>` | 内置碟面清单与图片 |
+| `GET /vinyl-widget/covers.json` · `/covers/<file>` | 内置封面清单与图片 |
+| `GET /vinyl-widget/scan?dir=` · `/file?path=` | 目录导入图片（不递归，单文件 ≤25MB） |
+| `GET /vinyl-widget/music-version` | 音乐台版本探测 |
+| `GET /vinyl-widget/local/folders` · `POST` | 本地专辑文件夹列表 / 增删 |
+| `GET /vinyl-widget/local/library?refresh=1` | 扫描曲库（标题/歌手/专辑/时长/是否有封面） |
+| `GET /vinyl-widget/local/cover?path=` | 内嵌封面 → 文件夹 `cover.jpg` 回退 |
+| `GET /vinyl-widget/local/lyrics?path=` | 同名 `.lrc` → 内嵌歌词 |
+| `GET /vinyl-widget/local/audio?path=` | 音频流，支持 Range（拖动进度） |
+| `GET /vinyl-widget/default-cover.jpg` | 默认专辑封面 |
 
-全部只在 `127.0.0.1` 本机回环上，且只读。
+### 浏览器半区（client.js）分区
 
-## 限制
+| 区段 | 职责 |
+|---|---|
+| 悬浮唱片 | 独立 shadow DOM；拖动/缩放/主题同步；播放/暂停；标题与歌词贴片 |
+| 唱片页 | 歌词、四栏布局、分栏拖拽、主题切换、⚙ 设置弹层 |
+| 样式/封面 | 复用内置设置组件，拆进中栏；IndexedDB 存图 |
+| 本地播放器 | 隐藏 `<audio>`、`playLocal()`、循环模式、歌词加载、`mediaSession` |
+| 双队列 | `localQueue/localIndex` 与 `panelQueue` 两条独立状态；专辑行 + 音乐台行 |
+| 专辑区 | 文件夹配置、封面网格、曲目列表、右键菜单、拖拽排序 |
+| 歌词引擎 | `parseLrc / loadLyricFor / loadLocalLyric / lyricTick`（250ms） |
 
-- 播放控制依赖音乐台；没装音乐台时只有展示功能；
-- 目录导入不递归子文件夹；
-- 碟面图 / 封面图只存在本机浏览器，不上传；
-- 大图（>512px）会压缩后存储，极端情况下会有轻微模糊；
-- 内置资源（styles/、covers/）随包发布，体积约 6MB。
+### 状态与存储
 
-## 版本守卫
+| 存储 | 键 | 内容 |
+|---|---|---|
+| localStorage | `:size :style :label :disc :arm :speed :on :pos` | 悬浮唱片配置 |
+| localStorage | `:covers :discs :coverDir :styleDir` | 图片库索引与导入路径 |
+| localStorage | `:panelColsV6` | 分栏宽度 |
+| localStorage | `:panelTheme` | 深色/浅色 |
+| localStorage | `:linkPanel` | 是否关联音乐台 |
+| localStorage | `:loopMode` | 本地循环模式 |
+| localStorage | `:albumSelected :albumOrder` | 选中的专辑 / 专辑排序 |
+| IndexedDB | `dsh-vinyl-widget` / `img` | 封面库、样式库图片本体 |
+| 文件 | `~/.dsh/vinyl-widget/config.json` | 本地专辑文件夹列表 |
 
-设置页「启用 → 音乐台」会显示：`v0.47.1 · 接口 ✓ · 歌词 ✓`。音乐台版本变化时这里会标 `已升级⚠`，提示歌词/队列这类 DOM 依赖可能需要复核。
+## 音源权限模型（重要）
 
-## 更新日志
+本地播放器与音乐台是**两套独立音源**，用「音频所有权」隔离：
 
-见 [CHANGELOG.md](CHANGELOG.md)。
+| 状态 | 谁拥有音频 | 页面标题/歌词 | 悬浮唱片 | 页面 ◀◀ ⏸ ▶▶ |
+|---|---|---|---|---|
+| `localOwns = true` | 插件本地 `<audio>` | 本地曲目 / 本地歌词 | 本地曲目 / 本地歌词 | 控制本地队列 |
+| `localOwns = false` + 关联开 | 音乐台播放器 | 音乐台 `mediaSession` / 在线歌词 | 音乐台元数据 | 音乐台上一首/下一首 |
+| 关联关 | 只允许本地 | 本地；无本地则空 | 只显示本地 | 本地 |
+
+切换规则：
+
+1. 点本地专辑/曲目 → 置 `localOwns`，暂停并静音音乐台（API + 面板暂停按钮 + 深度遍历 shadow/iframe 的 audio）；
+2. 点「音乐台队列」或**点音乐台界面任意位置** → 交还所有权，取消静音，恢复音乐台；
+3. 本地播放期间，音乐台的播放事件会被立即暂停（防止它自己续播抢音）；
+4. 本地暂停后若音乐台开始播放 → 自动交还所有权，页面/悬浮窗改为显示音乐台内容；
+5. 关掉「关联音乐插件」：暂停+静音音乐台、停止轮询、隐藏音乐台区块、悬浮唱片不再读写它的元数据。
+
+## 数据与限制
+
+- 播放控制：本地音源自带播放器；音乐台控制依赖 `window.__dshMusicPlayer`（或其界面按钮）；
+- 本地曲库只读，不复制文件；删除源文件后列表会在下次刷新消失；
+- 歌词只做本地 `.lrc` / 内嵌与音乐台在线歌词，**不做在线匹配**；
+- 内置碟面/封面图片为 PNGimg CC BY-NC 4.0（见 `docs/credits.md`），代码为 MIT；
+- 目录导入不递归；单图 >512px 会压缩存储。
+
+## 开发
+
+无构建步骤：改 `client.js` 后 F5 即可；改宿主（`index.js` / `local-library.js`）需要重启 DSH 或重挂插件。
+
+```bash
+node --check client.js
+node --check index.js
+node --check local-library.js
+```
 
 ## License
 
-MIT
-
-> 队列窗口的数据来自 `GET /music/state`；切歌是驱动音乐台自己的队列行（它的播放状态只存在于客户端，没有对外接口），所以队列面板没开时会先尝试替它打开。
+MIT。内置图片素材授权见 `docs/credits.md`。
