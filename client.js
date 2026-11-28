@@ -2388,6 +2388,10 @@ window.__ModuleLoader__.load({
         .vp-qrow-label { flex: none; width: 56px; font-size: 12px; opacity: .65; }
         .vp-qrow-cards { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; flex: 1 1 auto; min-width: 0; }
         .vp-qrow-cards .vp-qcard { width: 228px; padding: 5px 8px; }
+        .vp-qrow-cards .vp-qcover { width: 44px; height: 44px; }
+        .vp-qrow-cards .vp-qname { font-size: 13px; }
+        .vp-qrow-cards .vp-qartist { font-size: 11px; }
+        .vp-qrow-cards .vp-qdur { font-size: 12px; }
         .vp-qrow-cards { padding: 1px 0; }
         .vp-panel-list { padding: 2px 0 4px; }
         .vp-panel-list .vp-qcard { padding: 5px 8px; }
