@@ -4222,9 +4222,13 @@ window.__ModuleLoader__.load({
             showPageNote('导入失败：' + ((json && json.error) || '未知错误'));
             return;
           }
-          showPageNote('导入完成：新增 ' + (json.imported || 0) + ' 首，跳过 ' + (json.skipped || 0)
+          if (!json.imported) {
+            showPageNote('没有可导入的缓存：音乐台已把播放过的歌自动整理成歌曲文件夹，直接看专辑列表即可');
+            return;
+          }
+          showPageNote('导入完成：新增 ' + json.imported + ' 首，跳过 ' + (json.skipped || 0)
             + ' 首（重复 ' + (json.duplicates || 0) + '），封面 ' + (json.withCover || 0)
-            + '，歌词 ' + (json.withLyrics || 0) + (json.imported ? (json.inPlace ? '（原地整理，无复制）' : ' → ' + json.target) : ''));
+            + '，歌词 ' + (json.withLyrics || 0) + (json.inPlace ? '（原地整理，无复制）' : ' → ' + json.target));
           await loadFolders();
           await loadAlbums();
           renderQueueList();
