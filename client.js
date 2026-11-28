@@ -3627,14 +3627,31 @@ window.__ModuleLoader__.load({
       let albumSource = 'panel';
       let localFolders = [];
 
+      const deepCollect = (selector) => {
+        const out = [];
+        const visit = (root) => {
+          if (!root || !root.querySelectorAll) return;
+          try { root.querySelectorAll(selector).forEach((node) => out.push(node)); } catch { /* ignore */ }
+          try {
+            root.querySelectorAll('*').forEach((el) => { if (el.shadowRoot) visit(el.shadowRoot); });
+          } catch { /* ignore */ }
+          try {
+            root.querySelectorAll('iframe').forEach((frame) => {
+              try { const doc = frame.contentDocument; if (doc) visit(doc); } catch { /* cross-origin */ }
+            });
+          } catch { /* ignore */ }
+        };
+        visit(document);
+        return out;
+      };
       const pausePanelAudio = () => {
         const p = vinylPlayer();
         if (p && typeof p.pause === 'function') { try { p.pause(); } catch { /* ignore */ } }
         const inPanel = (node) => node.closest('[class*="mp-"]') !== null;
-        const pauseBtn = [...document.querySelectorAll('button, [role="button"]')].find((b) => inPanel(b)
+        const pauseBtn = deepCollect('button, [role="button"]').find((b) => inPanel(b)
           && /暂停/.test((b.getAttribute('title') || '') + (b.getAttribute('aria-label') || '') + (b.textContent || '').trim().slice(0, 6)));
         if (pauseBtn) { try { pauseBtn.click(); } catch { /* ignore */ } }
-        document.querySelectorAll('audio').forEach((audio) => {
+        deepCollect('audio').forEach((audio) => {
           if (audio === localAudio) return;
           const src = audio.currentSrc || audio.src || '';
           if (/\/vinyl-widget\/local\/audio/.test(src)) return;
