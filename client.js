@@ -2388,10 +2388,10 @@ window.__ModuleLoader__.load({
         .vp-album-empty { padding: 14px 8px; text-align: center; font-size: 12px; opacity: .62; line-height: 1.6; }
         .vp-wrap.vp-dark .vp-album.on .vp-album-cover { border-color: #d1582b; }
 
-        .vp-local-row { display: flex; align-items: center; gap: 8px; padding: 6px 0 4px; flex: none; }
+        .vp-local-row { display: flex; align-items: center; gap: 8px; padding: 6px 0 4px; flex: none; flex-wrap: wrap; row-gap: 4px; }
         .vp-local-label { font-size: 12.5px; opacity: .82; flex: none; }
         .vp-local-input {
-          flex: 1 1 auto; min-width: 0; height: 26px; border-radius: 8px; padding: 0 10px;
+          flex: 1 1 140px; min-width: 120px; height: 26px; border-radius: 8px; padding: 0 10px;
           font: inherit; font-size: 11.5px; color: inherit; background: transparent;
           border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.14));
         }
@@ -4268,7 +4268,7 @@ window.__ModuleLoader__.load({
 
       const importMenu = document.createElement('div');
       importMenu.className = 'vp-import-menu';
-      [['song', '逐首导入（每首歌一个文件夹）'], ['album', '按专辑导入（自动分组）'], ['manual', '选择歌曲合并为专辑…']].forEach(([mode, text]) => {
+      [['song', '逐首导入'], ['album', '按专辑导入'], ['manual', '手动创建专辑…']].forEach(([mode, text]) => {
         const item = document.createElement('button');
         item.type = 'button';
         item.textContent = text;
@@ -4278,7 +4278,7 @@ window.__ModuleLoader__.load({
             if (organizeAuto) {
               await setOrganizeAuto(false);
               organizeTempOff = true;
-              showPageNote('已临时关闭「自动整理缓存」，攒够歌后再导入即可');
+              showPageNote('已临时关闭「自动整理缓存」，播完需要归入专辑的歌后再导入');
             }
           }
           if (mode === 'manual') { void openManualImport(); return; }
@@ -4303,7 +4303,10 @@ window.__ModuleLoader__.load({
           const json = await res.json();
           songs = (json && json.songs) || [];
         } catch { songs = []; }
-        if (!songs.length) { showPageNote('音乐台缓存里没有可导入的歌曲'); return; }
+        if (!songs.length) {
+          showPageNote('缓存里还没有歌：先关闭「自动整理缓存」，在音乐台完整播放要归入专辑的歌，再回来创建');
+          return;
+        }
 
         const modal = document.createElement('div');
         modal.className = 'vp-modal';
