@@ -190,6 +190,8 @@ function naturalCompare(a, b) {
 /** 扫描缓存，返回带元数据的候选曲目。 */
 export function listCacheSongs(options = {}) {
   const { musicDir, cacheDir } = resolveMusicPaths();
+  const targetRoot = resolve(expandHome(options.targetDir) || cacheDir);
+  const manifest = readManifest(targetRoot);
   const seen = seenIndex(options.seen);
   const queued = queueIndex(musicDir);
   const lyric = lyricMeta(musicDir);
@@ -215,9 +217,31 @@ export function listCacheSongs(options = {}) {
         const artist = (fromSeen && fromSeen.artist) || (fromQueue && fromQueue.artist) || (fromLyric && fromLyric.artist) || '';
         const album = (fromSeen && fromSeen.album) || (fromQueue && fromQueue.album) || (fromLyric && fromLyric.album) || '';
         const order = fromQueue && Number.isFinite(fromQueue.order) ? fromQueue.order : 9999;
-        rows.push({ provider: provider.name, id, key, file: join(providerDir, entry.name), ext, title, artist, album, order, hasCover: Boolean(findCover(cacheDir, provider.name, id)) });
+        const existing = manifest.songs[provider.name + ':' + id];
+        const existingFile = existing && existing.file && existsSync(existing.file) ? existing.file : '';
+        rows.push({
+          provider: provider.name, id, key, file: join(providerDir, entry.name), ext, title, artist, album, order,
+          hasCover: Boolean(findCover(cacheDir, provider.name, id)),
+          imported: Boolean(existingFile),
+          existingFile,
+        });
       }
     }
+  }
+  // 已经导入过、缓存文件已不存在的歌也要能出现在列表里（标记为已导入）。
+  const rowKeys = new Set(rows.map((row) => row.key));
+  for (const [key, entry] of Object.entries(manifest.songs)) {
+    if (rowKeys.has(key)) continue;
+    if (!entry || !entry.file || !existsSync(entry.file)) continue;
+    const parts = key.split(':');
+    if (parts.length !== 2) continue;
+    const provider = parts[0];
+    const id = parts[1];
+    rows.push({
+      provider, id, key, file: '', ext: extname(entry.file), title: entry.title || '',
+      artist: entry.artist || '', album: entry.album || '', order: 10000,
+      hasCover: false, imported: true, existingFile: entry.file,
+    });
   }
   rows.sort((a, b) => (a.order - b.order) || naturalCompare(a.artist + a.title, b.artist + b.title));
   return { cacheDir, musicDir, songs: rows };
@@ -235,10 +259,13 @@ export function listCacheSongs(options = {}) {
  */
 export function importFromCache(options = {}) {
   const mode = options.mode === 'album' ? 'album' : options.mode === 'manual' ? 'manual' : 'song';
-  const { songs: allRows, cacheDir, musicDir } = listCacheSongs({ seen: options.seen });
+  const musicPaths = resolveMusicPaths();
+  const cacheDir = musicPaths.cacheDir;
+  const musicDir = musicPaths.musicDir;
   const fallbackTarget = join(homedir(), 'Music', 'vinyl-import');
   const targetRoot = resolve(expandHome(options.targetDir) || cacheDir || fallbackTarget);
   const sameRoot = resolve(targetRoot) === resolve(cacheDir);
+  const { songs: allRows } = listCacheSongs({ seen: options.seen, targetDir: targetRoot });
 
   let rows = allRows;
   if (mode === 'manual' && Array.isArray(options.trackKeys) && options.trackKeys.length > 0) {
@@ -270,6 +297,38 @@ export function importFromCache(options = {}) {
   let withLyrics = 0;
   const writtenGroups = new Map();
   const coverUsed = new Set();
+
+  /** 已导入到库里的歌曲：把现有文件挪进新专辑目录（A 方式整理）。 */
+  const consumeExisting = (row, groupName, sequence) => {
+    const src = row.existingFile;
+    if (!src || !existsSync(src)) return false;
+    const groupDir = join(targetRoot, groupName);
+    if (dirname(src) === groupDir) return false;
+    mkdirSync(groupDir, { recursive: true });
+    const base = String(sequence).padStart(2, '0') + ' - ' + basename(src, extname(src));
+    let dest = join(groupDir, base + extname(src));
+    let copy = 2;
+    while (existsSync(dest)) {
+      dest = join(groupDir, base + ' (' + copy + ')' + extname(src));
+      copy += 1;
+    }
+    try {
+      try { renameSync(src, dest); }
+      catch { copyFileSync(src, dest); try { unlinkSync(src); } catch { /* ignore */ } }
+    } catch { return false; }
+    const srcLrc = join(dirname(src), base + '.lrc');
+    if (existsSync(srcLrc)) {
+      try { renameSync(srcLrc, join(groupDir, basename(dest, extname(dest)) + '.lrc')); } catch { /* ignore */ }
+    }
+    manifest.songs[row.provider + ':' + row.id] = {
+      ...(manifest.songs[row.provider + ':' + row.id] || {}),
+      file: dest,
+      title: row.title,
+      artist: row.artist,
+      album: row.album,
+    };
+    return true;
+  };
 
   const consumeRow = (row, groupName, sequence, numbered = true) => {
     const songKey = row.provider + ':' + row.id;
@@ -388,6 +447,18 @@ export function importFromCache(options = {}) {
       let sequence = (groupCount.get(groupName) || 0) + 1;
       const placed = [];
       for (const row of groupRows) {
+        if (!existsSync(row.file)) {
+          if (consumeExisting(row, groupName, sequence)) {
+            imported += 1;
+            sequence += 1;
+            placed.push(row);
+            const gdir = join(targetRoot, groupName);
+            if (!writtenGroups.has(gdir)) writtenGroups.set(gdir, []);
+          } else {
+            skipped += 1;
+          }
+          continue;
+        }
         const dest = consumeRow(row, groupName, sequence);
         if (dest) { sequence += 1; placed.push(row); }
       }

@@ -133,34 +133,6 @@ export function apply(ctx) {
 
   registerLocalLibrary(register, PREFIX);
 
-  register(`${PREFIX}/local/auto-organize`, async (req, res) => {
-    const { musicDir } = resolveMusicPaths();
-    const file = join(musicDir, 'auto-organize.json');
-    const readFlag = () => {
-      try {
-        const parsed = JSON.parse(readFileSync(file, 'utf8'));
-        return parsed && parsed.enabled !== false;
-      } catch { return true; }
-    };
-    if (req.method === 'POST') {
-      const body = await new Promise((resolvePromise) => {
-        let raw = '';
-        req.on('data', (chunk) => { raw += chunk; if (raw.length > 1e5) raw = raw.slice(0, 1e5); });
-        req.on('end', () => { try { resolvePromise(raw ? JSON.parse(raw) : {}); } catch { resolvePromise({}); } });
-        req.on('error', () => resolvePromise({}));
-      });
-      try {
-        mkdirSync(musicDir, { recursive: true });
-        writeFileSync(file, JSON.stringify({ enabled: body && body.enabled !== false }, null, 2), 'utf8');
-        sendJson(res, 200, { ok: true, enabled: body && body.enabled !== false });
-      } catch (error) {
-        sendJson(res, 500, { ok: false, error: String(error && error.message ? error.message : error) });
-      }
-      return;
-    }
-    sendJson(res, 200, { ok: true, enabled: readFlag() });
-  });
-
   register(`${PREFIX}/local/cache-songs`, async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost');
     let seen = {};
@@ -168,7 +140,7 @@ export function apply(ctx) {
       try { seen = JSON.parse(url.searchParams.get('seen')); } catch { seen = {}; }
     }
     try {
-      const result = listCacheSongs({ seen });
+      const result = listCacheSongs({ seen, targetDir: url.searchParams.get('targetDir') || undefined });
       sendJson(res, 200, {
         ok: true,
         cacheDir: result.cacheDir,
@@ -180,6 +152,7 @@ export function apply(ctx) {
           artist: row.artist,
           album: row.album,
           hasCover: row.hasCover,
+          imported: Boolean(row.imported),
         })),
       });
     } catch (error) {

@@ -2314,6 +2314,17 @@ window.__ModuleLoader__.load({
         }
         .vp-wrap.vp-dark .vp-modal-panel { background: #1e1b17; border-color: rgba(255,255,255,.14); }
         .vp-modal-head { padding: 14px 16px 8px; font-size: 13px; font-weight: 600; }
+        .vp-modal-tabs { display: flex; gap: 6px; padding: 0 16px 8px; }
+        .vp-modal-tabs button {
+          height: 24px; padding: 0 10px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 11.5px;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); background: transparent; color: inherit; opacity: .7;
+        }
+        .vp-modal-tabs button.on { border-color: #d1582b; color: #d1582b; opacity: 1; }
+        .vp-modal-tabs .vp-modal-selectall { margin-left: auto; }
+        .vp-modal-tag {
+          flex: none; font-size: 10px; padding: 1px 6px; border-radius: 999px;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.16)); opacity: .7;
+        }
         .vp-modal-list { overflow: auto; padding: 0 8px; }
         .vp-modal-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 7px; cursor: pointer; font-size: 12px; }
         .vp-modal-row:hover { background: color-mix(in srgb, var(--dsw-alias-text-1, #1c1a17) 5%, transparent); }
@@ -2753,7 +2764,6 @@ window.__ModuleLoader__.load({
         <div class="vp-settings-pop">
           <div class="vp-set-row"><span>关联音乐插件</span><button class="vp-toggle" data-set="link" type="button"></button></div>
           <div class="vp-set-row"><span>封面跟随歌曲</span><button class="vp-toggle" data-set="cover" type="button"></button></div>
-          <div class="vp-set-row"><span>自动整理缓存</span><button class="vp-toggle" data-set="organize" type="button"></button></div>
           <div class="vp-set-row"><span>本地播放</span>
             <span class="vp-seg">
               <button type="button" data-loopmode="order">顺序</button>
@@ -3312,36 +3322,6 @@ window.__ModuleLoader__.load({
       const gear = wrap.querySelector('[data-vp-settings]');
       const toggleLink = wrap.querySelector('[data-set="link"]');
       const toggleCover = wrap.querySelector('[data-set="cover"]');
-      const toggleOrganize = wrap.querySelector('[data-set="organize"]');
-      let organizeAuto = true;
-      let organizeTempOff = false;
-      const renderOrganizeToggle = () => { if (toggleOrganize) toggleOrganize.classList.toggle('on', organizeAuto); };
-      const setOrganizeAuto = async (value) => {
-        organizeAuto = value;
-        renderOrganizeToggle();
-        try {
-          await fetch('/vinyl-widget/local/auto-organize', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ enabled: value }),
-          });
-        } catch { /* ignore */ }
-      };
-      if (toggleOrganize) toggleOrganize.addEventListener('click', () => { void setOrganizeAuto(!organizeAuto); });
-      void fetch('/vinyl-widget/local/auto-organize', { cache: 'no-store' })
-        .then((res) => res.json())
-        .then((json) => { organizeAuto = !json || json.enabled !== false; renderOrganizeToggle(); })
-        .catch(() => { /* ignore */ });
-      let coverAuto = (() => { try { return localStorage.getItem('dsh-vinyl-widget:coverAuto') !== '0'; } catch { return true; } })();
-      const setCoverAuto = (value) => {
-        coverAuto = value;
-        try { localStorage.setItem('dsh-vinyl-widget:coverAuto', coverAuto ? '1' : '0'); } catch { /* ignore */ }
-        if (toggleCover) toggleCover.classList.toggle('on', coverAuto);
-        renderOrganizeToggle();
-        try { window.dispatchEvent(new CustomEvent('dsh-vinyl:config')); } catch { /* ignore */ }
-        refresh();
-      };
-      if (toggleCover) toggleCover.addEventListener('click', () => setCoverAuto(!coverAuto));
       const syncSettingsUI = () => {
         const musicRow = [...wrap.querySelectorAll('.vw-row')]
           .find((row) => (row.querySelector('.vw-k')?.textContent || '').trim() === '音乐台');
@@ -4251,10 +4231,6 @@ window.__ModuleLoader__.load({
           showPageNote('导入完成：新增 ' + json.imported + ' 首，跳过 ' + (json.skipped || 0)
             + ' 首（重复 ' + (json.duplicates || 0) + '），封面 ' + (json.withCover || 0)
             + '，歌词 ' + (json.withLyrics || 0) + (json.inPlace ? '（原地整理，无复制）' : ' → ' + json.target));
-          if (organizeTempOff && json.imported > 0) {
-            organizeTempOff = false;
-            void setOrganizeAuto(true);
-          }
           await loadFolders();
           await loadAlbums();
           renderQueueList();
@@ -4272,15 +4248,8 @@ window.__ModuleLoader__.load({
         const item = document.createElement('button');
         item.type = 'button';
         item.textContent = text;
-        item.addEventListener('click', async () => {
+        item.addEventListener('click', () => {
           closeImportMenu();
-          if (mode === 'album' || mode === 'manual') {
-            if (organizeAuto) {
-              await setOrganizeAuto(false);
-              organizeTempOff = true;
-              showPageNote('已临时关闭「自动整理缓存」，播完需要归入专辑的歌后再导入');
-            }
-          }
           if (mode === 'manual') { void openManualImport(); return; }
           void importCache(mode);
         });
@@ -4297,14 +4266,17 @@ window.__ModuleLoader__.load({
       const openManualImport = async () => {
         let seen = {};
         try { seen = JSON.parse(localStorage.getItem(seenKey) || '{}') || {}; } catch { seen = {}; }
+        const target = (folderInput && folderInput.value ? folderInput.value : '').trim();
+        const query = '/vinyl-widget/local/cache-songs?seen=' + encodeURIComponent(JSON.stringify(seen))
+          + (target ? '&targetDir=' + encodeURIComponent(target) : '');
         let songs = [];
         try {
-          const res = await fetch('/vinyl-widget/local/cache-songs?seen=' + encodeURIComponent(JSON.stringify(seen)), { cache: 'no-store' });
+          const res = await fetch(query, { cache: 'no-store' });
           const json = await res.json();
           songs = (json && json.songs) || [];
         } catch { songs = []; }
         if (!songs.length) {
-          showPageNote('缓存里还没有歌：先关闭「自动整理缓存」，在音乐台完整播放要归入专辑的歌，再回来创建');
+          showPageNote('缓存里还没有歌：先在音乐台完整播放要归入专辑的歌，再回来创建');
           return;
         }
 
@@ -4314,26 +4286,62 @@ window.__ModuleLoader__.load({
         panel.className = 'vp-modal-panel';
         const head = document.createElement('div');
         head.className = 'vp-modal-head';
-        head.textContent = '从缓存合并为专辑（' + songs.length + ' 首可选）';
+        head.textContent = '手动创建专辑';
+        const tabs = document.createElement('div');
+        tabs.className = 'vp-modal-tabs';
+        let filter = 'all';
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.textContent = '全部 ' + songs.length;
+        const newBtn = document.createElement('button');
+        newBtn.type = 'button';
+        newBtn.textContent = '未导入 ' + songs.filter((song) => !song.imported).length;
+        const selectAll = document.createElement('button');
+        selectAll.type = 'button';
+        selectAll.className = 'vp-modal-selectall';
+        selectAll.textContent = '全选';
+        tabs.append(allBtn, newBtn, selectAll);
         const list = document.createElement('div');
         list.className = 'vp-modal-list';
         const checked = new Set();
-        songs.forEach((song) => {
-          const row = document.createElement('label');
-          row.className = 'vp-modal-row';
-          const box = document.createElement('input');
-          box.type = 'checkbox';
-          box.addEventListener('change', () => {
-            if (box.checked) checked.add(song.key); else checked.delete(song.key);
+        const renderRows = () => {
+          allBtn.classList.toggle('on', filter === 'all');
+          newBtn.classList.toggle('on', filter === 'new');
+          list.textContent = '';
+          const visible = songs.filter((song) => filter === 'all' || !song.imported);
+          visible.forEach((song) => {
+            const row = document.createElement('label');
+            row.className = 'vp-modal-row';
+            const box = document.createElement('input');
+            box.type = 'checkbox';
+            box.checked = checked.has(song.key);
+            box.addEventListener('change', () => {
+              if (box.checked) checked.add(song.key); else checked.delete(song.key);
+            });
+            const name = document.createElement('span');
+            name.className = 'vp-modal-name';
+            name.textContent = (song.artist ? song.artist + ' - ' : '') + song.title;
+            const album = document.createElement('span');
+            album.className = 'vp-modal-album';
+            album.textContent = song.album || '';
+            row.append(box, name, album);
+            if (song.imported) {
+              const tag = document.createElement('span');
+              tag.className = 'vp-modal-tag';
+              tag.textContent = '已导入';
+              row.append(tag);
+            }
+            list.append(row);
           });
-          const name = document.createElement('span');
-          name.className = 'vp-modal-name';
-          name.textContent = (song.artist ? song.artist + ' - ' : '') + song.title;
-          const album = document.createElement('span');
-          album.className = 'vp-modal-album';
-          album.textContent = song.album || '';
-          row.append(box, name, album);
-          list.append(row);
+          selectAll.textContent = visible.every((song) => checked.has(song.key)) ? '取消全选' : '全选';
+        };
+        allBtn.addEventListener('click', () => { filter = 'all'; renderRows(); });
+        newBtn.addEventListener('click', () => { filter = 'new'; renderRows(); });
+        selectAll.addEventListener('click', () => {
+          const visible = songs.filter((song) => filter === 'all' || !song.imported);
+          const all = visible.every((song) => checked.has(song.key));
+          visible.forEach((song) => { if (all) checked.delete(song.key); else checked.add(song.key); });
+          renderRows();
         });
         const foot = document.createElement('div');
         foot.className = 'vp-modal-foot';
@@ -4358,9 +4366,10 @@ window.__ModuleLoader__.load({
           void importCache('manual', { trackKeys: keys, albumName, coverKey: keys[0] });
         });
         foot.append(nameInput, cancel, confirm);
-        panel.append(head, list, foot);
+        panel.append(head, tabs, list, foot);
         modal.append(panel);
         wrap.append(modal);
+        renderRows();
       };
 
       const importBtn = wrap.querySelector('.vp-local-import');
