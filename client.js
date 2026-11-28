@@ -2272,6 +2272,11 @@ window.__ModuleLoader__.load({
         .vp-panel-list .vp-qartist { font-size: 11px; }
         .vp-panel-list .vp-mini { max-width: 200px; }
         .vp-panel-count { font-size: 12px; opacity: .6; }
+        .vp-panel-clear {
+          height: 20px; padding: 0 8px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 11px;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); background: transparent; color: inherit; opacity: .7;
+        }
+        .vp-panel-clear:hover { border-color: #d1582b; color: #d1582b; opacity: 1; }
         .vp-panel-icon { color: #d1582b; font-size: 15px; margin-right: 2px; }
         .vp-note {
           position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
@@ -2782,6 +2787,7 @@ window.__ModuleLoader__.load({
               <span class="vp-panel-icon">♪</span><span class="vp-qhead-title">音乐台</span>
               <span class="vp-panel-count">0 首</span>
               <span class="vp-qhead-grow"></span>
+              <button class="vp-panel-clear" type="button" title="清空音乐台队列">清空</button>
               <span class="vp-panel-idx">0 / 0</span>
             </div>
             <div class="vp-panel-list"></div>
@@ -3308,6 +3314,8 @@ window.__ModuleLoader__.load({
           void loadQueue();
         });
       }
+      const clearBtn = wrap.querySelector('.vp-panel-clear');
+      if (clearBtn) clearBtn.addEventListener('click', () => { void clearPanelQueue(); });
       syncSettingsUI();
 
       const renderMiniRow = (label, tracks, index, onPick) => {
@@ -3357,6 +3365,22 @@ window.__ModuleLoader__.load({
         line.append(lab, cards);
         qsublist.append(line);
         return line;
+      };
+
+      const clearPanelQueue = async () => {
+        const p = vinylPlayer();
+        if (p && typeof p.clearQueue === 'function') {
+          try { p.clearQueue(); } catch { /* ignore */ }
+        } else {
+          const inPanel = (node) => node.closest('[class*="mp-"]') !== null;
+          const btn = deepCollect('button, [role="button"]').find((b) => inPanel(b)
+            && /清空(播放)?队列/.test((b.getAttribute('title') || '') + (b.getAttribute('aria-label') || '') + (b.textContent || '')));
+          if (btn) { try { btn.click(); } catch { /* ignore */ } }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        await loadQueue();
+        renderPanelList();
+        showPageNote('已清空音乐台队列');
       };
 
       const renderPanelList = () => {
