@@ -2180,6 +2180,12 @@ window.__ModuleLoader__.load({
         .vp-panel-list .vp-mini { max-width: 200px; }
         .vp-panel-count { font-size: 12px; opacity: .6; }
         .vp-panel-icon { color: #d1582b; font-size: 15px; margin-right: 2px; }
+        .vp-note {
+          position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+          z-index: 95; padding: 8px 16px; border-radius: 999px;
+          background: rgba(30, 27, 23, .92); color: #f4efe6; font-size: 12px;
+          box-shadow: 0 10px 26px rgba(0,0,0,.25); pointer-events: none;
+        }
         .vp-album-menu {
           position: fixed; z-index: 90; min-width: 220px; max-height: 320px; overflow-y: auto;
           padding: 6px; border-radius: 10px; font-size: 12.5px;
@@ -3672,6 +3678,17 @@ window.__ModuleLoader__.load({
           try { audio.muted = false; } catch { /* ignore */ }
         });
       }, true);
+      let lastNoteAt = 0;
+      const showPageNote = (text) => {
+        const now = Date.now();
+        if (now - lastNoteAt < 12000) return;
+        lastNoteAt = now;
+        const note = document.createElement('div');
+        note.className = 'vp-note';
+        note.textContent = text;
+        wrap.append(note);
+        setTimeout(() => note.remove(), 4200);
+      };
       const pausePanelAudio = () => {
         const p = vinylPlayer();
         if (p && typeof p.pause === 'function') { try { p.pause(); } catch { /* ignore */ } }
@@ -3709,6 +3726,19 @@ window.__ModuleLoader__.load({
         localAudio.play().catch(() => {});
         localOwns = true;
         pausePanelAudio();
+        setTimeout(() => {
+          if (!localOwns) return;
+          let still = false;
+          try {
+            const p = vinylPlayer();
+            still = Boolean(p && typeof p.getSnapshot === 'function' && p.getSnapshot().playing);
+          } catch { /* ignore */ }
+          if (!still) {
+            still = deepCollect('audio').some((audio) => !audio.paused
+              && !/\/vinyl-widget\/local\/audio/.test(audio.currentSrc || audio.src || ''));
+          }
+          if (still) showPageNote('音乐台仍在播放：它可能运行在独立窗口，请手动暂停');
+        }, 800);
         setLocalMetadata(track);
         try { window.__dshVinylLocal.track = track; } catch { /* ignore */ }
         void loadLocalLyric(track);
@@ -3775,6 +3805,30 @@ window.__ModuleLoader__.load({
         });
       };
 
+      const underAnyFolder = (p) => {
+        const norm = String(p || '').replace(/\\/g, '/').toLowerCase();
+        return localFolders.some((folder) => {
+          const base = String(folder || '').replace(/\\/g, '/').toLowerCase().replace(/\/+$/, '');
+          return norm === base || norm.startsWith(base + '/');
+        });
+      };
+      const pruneLocalState = () => {
+        if (!localQueue.length) return;
+        const alive = localQueue.filter((track) => underAnyFolder(track.path));
+        if (alive.length === localQueue.length) return;
+        const current = localQueue[localIndex];
+        if (!current || !underAnyFolder(current.path)) {
+          try { localAudio.pause(); } catch { /* ignore */ }
+          localOwns = false;
+          localQueue = [];
+          localIndex = 0;
+          try { window.__dshVinylLyric = null; } catch { /* ignore */ }
+        } else {
+          const idx = alive.findIndex((track) => track.path === current.path);
+          localQueue = alive;
+          localIndex = Math.max(0, idx);
+        }
+      };
       const postFolder = async (action, folder) => {
         try {
           const res = await fetch('/vinyl-widget/local/folders', {
@@ -3785,9 +3839,10 @@ window.__ModuleLoader__.load({
           const json = await res.json();
           localFolders = (json && json.folders) || [];
           renderFolders();
-          void loadFolders();
-      void loadAlbums();
-      renderQueueList();
+          if (action === 'remove') pruneLocalState();
+          await loadAlbums();
+          renderQueueList();
+          refresh();
         } catch { /* ignore */ }
       };
 
