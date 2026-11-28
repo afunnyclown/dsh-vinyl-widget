@@ -6,8 +6,8 @@
  *
  * 配置：~/.dsh/vinyl-widget/config.json  { folders: string[] }
  */
-import { createReadStream, readdirSync, statSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { extname, join, resolve, sep } from 'node:path';
+import { createReadStream, readdirSync, statSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { parseFile } from 'music-metadata';
 
@@ -197,7 +197,22 @@ export function registerLocalLibrary(register, prefix) {
     try {
       const meta = await parseFile(abs, { duration: false, skipCovers: false });
       const pic = meta.common && Array.isArray(meta.common.picture) ? meta.common.picture[0] : null;
-      if (!pic) { sendJson(res, 404, { ok: false, error: '没有内嵌封面' }); return; }
+      if (!pic) {
+        const dir = dirname(abs);
+        const fallback = ['cover.jpg', 'cover.jpeg', 'cover.png', 'folder.jpg', 'folder.png', 'front.jpg']
+          .map((name) => join(dir, name))
+          .find((file) => existsSync(file));
+        if (!fallback) { sendJson(res, 404, { ok: false, error: '没有封面' }); return; }
+        const ext = extname(fallback).toLowerCase();
+        const entry = {
+          mime: ext === '.png' ? 'image/png' : 'image/jpeg',
+          data: readFileSync(fallback),
+        };
+        coverCache.set(abs, entry);
+        res.writeHead(200, { 'content-type': entry.mime, 'content-length': entry.data.length, 'cache-control': 'public, max-age=86400' });
+        res.end(entry.data);
+        return;
+      }
       const entry = { mime: pic.format || 'image/jpeg', data: Buffer.from(pic.data) };
       coverCache.set(abs, entry);
       res.writeHead(200, { 'content-type': entry.mime, 'content-length': entry.data.length, 'cache-control': 'public, max-age=86400' });
