@@ -117,6 +117,8 @@ D:\音乐库\
 | 配置位置 | `~/.dsh/vinyl-widget/config.json` 的 `folders` 数组 |
 | 路径安全 | 只允许访问 `folders` 内的文件，越权返回 403 |
 
+> **缓存导入结构**：**每首歌一个文件夹**，目录名 `歌手 - 歌名`（无歌手用歌名），音频/歌词同名；封面为文件夹内 `cover.jpg`；去重签名用的是这个目录名。
+>
 > **缓存导入是「移动」不是复制**：默认 `targetDir` = 音乐台 `cacheDir`，导入后删除 `audio/<provider>/<id>.json` 记账并把文件搬进专辑目录，返回 `inPlace:true`；跨盘时才复制+删除源文件。
 >
 > **缓存导入去重**：目标目录根部写 `.vinyl-import.json`（平台:id 清单），并用「专辑目录|歌名」签名与文件大小做二次去重；重复导入时 `imported=0, duplicates=N`。

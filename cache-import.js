@@ -162,7 +162,8 @@ function scanExisting(targetRoot) {
       if (!entry.isFile() || !AUDIO_EXTS.has(extname(entry.name).toLowerCase())) continue;
       const file = join(group.dir, entry.name);
       const stem = basename(entry.name, extname(entry.name)).replace(/^\d+\s*-\s*/, '');
-      bySig.set(group.name + '|' + normalizeTitle(stem), file);
+      bySig.set(normalizeTitle(stem), file);
+      bySig.set('folder|' + normalizeTitle(group.name), file);
       try {
         const size = statSync(file).size;
         if (!bySize.has(size)) bySize.set(size, file);
@@ -236,10 +237,12 @@ export function importFromCache(options = {}) {
   }
 
   for (const row of rows) {
-    const groupName = sanitizeName(row.album || row.artist || '在线缓存', '在线缓存');
+    // 每首歌一个文件夹：<歌手 - 歌名>（没有歌手时用歌名）
+    const songName = sanitizeName(row.artist ? row.artist + ' - ' + row.title : row.title, row.id);
+    const groupName = songName;
     const groupDir = join(targetRoot, groupName);
     const songKey = row.provider + ':' + row.id;
-    const signature = groupName + '|' + normalizeTitle(row.title);
+    const signature = normalizeTitle(songName);
 
     // ① 之前导入过同一个平台 id（文件仍存在才算数，删掉后允许重新导入）
     const previous = manifest.songs[songKey];
@@ -256,15 +259,14 @@ export function importFromCache(options = {}) {
     mkdirSync(groupDir, { recursive: true });
     if (!groups.has(groupDir)) groups.set(groupDir, []);
     const list = groups.get(groupDir);
-    let index = (groupCount.get(groupName) || 0) + 1;
-    let stem = String(index).padStart(2, '0') + ' - ' + sanitizeName(row.title, row.id);
+    let stem = songName;
     let dest = join(groupDir, stem + row.ext);
+    let copy = 2;
     while (existsSync(dest)) {
-      index += 1;
-      stem = String(index).padStart(2, '0') + ' - ' + sanitizeName(row.title, row.id) + ' (' + index + ')';
+      stem = songName + ' (' + copy + ')';
       dest = join(groupDir, stem + row.ext);
+      copy += 1;
     }
-    groupCount.set(groupName, index);
     try {
       try { renameSync(row.file, dest); }
       catch { copyFileSync(row.file, dest); try { unlinkSync(row.file); } catch { /* ignore */ } }
