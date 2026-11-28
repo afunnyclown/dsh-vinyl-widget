@@ -3037,9 +3037,14 @@ window.__ModuleLoader__.load({
         if (p && typeof p.pause === 'function') {
           try { p.pause(); } catch { /* ignore */ }
         }
+        const inPanel = (node) => node.closest('[class*="mp-"]') !== null;
+        const pauseBtn = [...document.querySelectorAll('button, [role="button"]')].find((b) => inPanel(b)
+          && /暂停/.test((b.getAttribute('title') || '') + (b.getAttribute('aria-label') || '') + (b.textContent || '').trim().slice(0, 6)));
+        if (pauseBtn) { try { pauseBtn.click(); } catch { /* ignore */ } }
         document.querySelectorAll('audio').forEach((audio) => {
           if (/\/music\/stream/.test(audio.currentSrc || audio.src || '')) {
             try { audio.pause(); } catch { /* ignore */ }
+            try { audio.muted = true; } catch { /* ignore */ }
           }
         });
         try { window.dispatchEvent(new CustomEvent('dsh-vinyl:panelmute')); } catch { /* ignore */ }
@@ -3072,10 +3077,15 @@ window.__ModuleLoader__.load({
           if (!settings.link) {
             settings.panel = false;
             pausePanelPlayback();
+          } else {
+            document.querySelectorAll('audio').forEach((audio) => {
+              if (/\/music\/stream/.test(audio.currentSrc || audio.src || '')) {
+                try { audio.muted = false; } catch { /* ignore */ }
+              }
+            });
           }
           persistSettings();
           syncSettingsUI();
-      broadcastLink();
           broadcastLink();
           renderPanelList();
           void loadQueue();
