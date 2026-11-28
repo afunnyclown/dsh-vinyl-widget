@@ -897,9 +897,25 @@ window.__ModuleLoader__.load({
         cap.style.transform = 'none';
       }
 
+      function localCaptionLine() {
+        const local = [...document.querySelectorAll('audio')]
+          .find((audio) => /\/vinyl-widget\/local\/audio/.test(audio.currentSrc || audio.src || ''));
+        if (!local) return null;
+        const state = window.__dshVinylLyric;
+        if (!state || !Array.isArray(state.lines) || !state.lines.length) return '';
+        const now = local.currentTime || 0;
+        let current = null;
+        for (const line of state.lines) {
+          if (line.t <= now + 0.15) current = line;
+          else break;
+        }
+        return current ? current.text : '';
+      }
+
       function applyLyricText() {
         lyricRaf = 0;
-        const text = currentLyricText();
+        const localText = localCaptionLine();
+        const text = localText !== null ? localText : currentLyricText();
         if (text === lastLyric) return;
         lastLyric = text;
         const capL = shadow.querySelector('.cap-l');
@@ -1042,7 +1058,8 @@ window.__ModuleLoader__.load({
         const capL = shadow.querySelector('.cap-l');
         if (capT && capL) {
           const title = m && m.title ? m.title : '';
-          const lyric = capOn ? (wLyricLine() || currentLyricText() || lastLyric) : '';
+          const localLine = localCaptionLine();
+          const lyric = capOn ? (localLine !== null ? localLine : (wLyricLine() || currentLyricText() || lastLyric)) : '';
           const show = enabled && capOn && (title !== '' || lyric !== '');
           capT.textContent = title || '未在播放';
           capL.textContent = lyric;
@@ -2979,6 +2996,7 @@ window.__ModuleLoader__.load({
 
       const lyricState = { key: '', lines: [], source: 'panel' };
       const loadLyricFor = async (track) => {
+        if (localOwns) return;
         const key = track ? (track.onlineId || track.path || '') : '';
         if (key === lyricState.key) return;
         lyricState.key = key;
@@ -3391,7 +3409,7 @@ window.__ModuleLoader__.load({
           const index = state && Number.isFinite(state.index) ? state.index : -1;
           panelQueue.tracks = queue;
           panelQueue.index = index;
-          void loadLyricFor(queue[index]);
+          if (!localOwns) void loadLyricFor(queue[index]);
           const sig = queue.map((t) => (t && (t.title || t.path || '')) + '|' + (t && t.artist ? t.artist : '')).join('~') + '#' + index;
           if (sig === queueSig) return;
           queueSig = sig;
