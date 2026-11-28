@@ -2102,7 +2102,11 @@ window.__ModuleLoader__.load({
         .vp-seg button.on { background: #d1582b; color: #fff; opacity: 1; }
         .vp-panel-sec { margin-top: 4px; border-top: 1px dashed var(--dsw-alias-border-l2, rgba(0,0,0,.14)); padding-top: 4px; display: flex; flex-direction: column; gap: 2px; }
         .vp-panel-sec.hidden { display: none; }
-        .vp-panel-list { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+        .vp-panel-list { display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; padding: 4px 0 6px; }
+        .vp-panel-list .vp-qcard { width: 228px; }
+        .vp-panel-list .vp-qcover { width: 44px; height: 44px; }
+        .vp-panel-list .vp-qname { font-size: 13px; }
+        .vp-panel-list .vp-qartist { font-size: 11px; }
         .vp-panel-list .vp-mini { max-width: 200px; }
         .vp-panel-count { font-size: 11.5px; opacity: .6; }
         .vp-panel-icon { color: #d1582b; font-size: 13px; margin-right: 2px; }
@@ -3078,22 +3082,33 @@ window.__ModuleLoader__.load({
           return;
         }
         tracks.forEach((track, i) => {
-          const mini = document.createElement('div');
-          mini.className = 'vp-mini' + (i === index ? ' on' : '');
-          const cover = document.createElement('i');
-          cover.className = 'vp-mini-cover';
+          const card = document.createElement('div');
+          card.className = 'vp-qcard' + (i === index ? ' on' : '');
+          const cover = document.createElement('div');
+          cover.className = 'vp-qcover';
           if (track && track.coverUrl) cover.style.backgroundImage = 'url("' + track.coverUrl + '")';
-          const name = document.createElement('span');
+          const text = document.createElement('div');
+          text.className = 'vp-qtext';
+          const name = document.createElement('div');
+          name.className = 'vp-qname';
           name.textContent = (track && (track.title || track.path)) || '未知曲目';
-          mini.append(cover, name);
+          const artist = document.createElement('div');
+          artist.className = 'vp-qartist';
+          artist.textContent = (track && track.artist) || '';
+          text.append(name, artist);
+          card.append(cover, text);
           if (i === index) {
             const eq = document.createElement('span');
             eq.className = 'vp-eq';
             eq.innerHTML = '<i></i><i></i><i></i>';
-            mini.append(eq);
+            card.append(eq);
           }
-          mini.addEventListener('click', () => switchTo(i));
-          panelList.append(mini);
+          const dur = document.createElement('div');
+          dur.className = 'vp-qdur';
+          dur.textContent = fmtDur(track && track.durationSec);
+          card.append(dur);
+          card.addEventListener('click', () => switchTo(i));
+          panelList.append(card);
         });
       };
 
