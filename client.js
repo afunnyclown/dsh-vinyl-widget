@@ -2063,7 +2063,7 @@ window.__ModuleLoader__.load({
           font-size: 22px; font-weight: 700; font-style: italic; letter-spacing: .02em;
         }
 
-        .vp-grid { flex: 0 1 auto; width: 100%; min-height: 0; display: flex; gap: 0; align-items: stretch; }
+        .vp-grid { flex: 1 1 auto; width: 100%; min-height: 0; display: flex; gap: 0; align-items: stretch; }
         .vp-col {
           min-width: 0; min-height: 0; height: auto; display: flex; flex-direction: column; overflow: hidden;
           background: var(--dsw-alias-bg-layer-2, #f7f4ee);
@@ -2133,6 +2133,23 @@ window.__ModuleLoader__.load({
         .vp-panel-list .vp-mini { max-width: 200px; }
         .vp-panel-count { font-size: 12px; opacity: .6; }
         .vp-panel-icon { color: #d1582b; font-size: 15px; margin-right: 2px; }
+        .vp-album-menu {
+          position: fixed; z-index: 90; min-width: 220px; max-height: 320px; overflow-y: auto;
+          padding: 6px; border-radius: 10px; font-size: 12.5px;
+          background: var(--dsw-alias-bg-layer-1, #fdfcf9); color: inherit;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14));
+          box-shadow: 0 18px 44px rgba(0,0,0,.24);
+        }
+        .vp-wrap.vp-dark .vp-album-menu { background: #1e1b17; border-color: rgba(255,255,255,.16); }
+        .vp-album-menu-title { padding: 4px 8px 6px; font-size: 11.5px; opacity: .6; }
+        .vp-album-menu-item {
+          display: flex; gap: 8px; align-items: center; padding: 5px 8px; border-radius: 7px; cursor: pointer;
+          white-space: nowrap;
+        }
+        .vp-album-menu-item:hover { background: color-mix(in srgb, #d1582b 12%, transparent); }
+        .vp-album-menu-item .no { width: 18px; opacity: .55; font-variant-numeric: tabular-nums; }
+        .vp-album-menu-item .nm { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+        .vp-album-menu-item .tm { opacity: .55; font-size: 11px; }
         .vp-mini-cover { flex: none; width: 34px; height: 34px; border-radius: 6px; background: rgba(0,0,0,.12) center/cover no-repeat; }
         .vp-mini { padding: 4px 8px 4px 4px; gap: 8px; font-size: 12.5px; }
         .vp-mini span { max-width: 170px; }
@@ -2340,7 +2357,7 @@ window.__ModuleLoader__.load({
         .vp-music-status b { font-weight: 500; }
 
         /* bottom queue */
-        .vp-bottom { flex: none; margin-top: 8px; display: flex; flex-direction: column; gap: 2px; padding-bottom: 2px; }
+        .vp-bottom { flex: 0 0 auto; flex: none; margin-top: 8px; display: flex; flex-direction: column; gap: 2px; padding-bottom: 2px; }
         .vp-qhead {
           display: flex; align-items: baseline; gap: 10px; padding-bottom: 6px;
           border-bottom: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.1));
@@ -2370,11 +2387,11 @@ window.__ModuleLoader__.load({
         .vp-qrow-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
         .vp-qrow-label { flex: none; width: 56px; font-size: 12px; opacity: .65; }
         .vp-qrow-cards { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; flex: 1 1 auto; min-width: 0; }
-        .vp-qrow-cards .vp-qcard { width: 200px; padding: 6px 8px; }
-        .vp-qrow-cards .vp-qcover { width: 38px; height: 38px; }
-        .vp-qrow-cards .vp-qname { font-size: 13px; }
-        .vp-qrow-cards .vp-qartist { font-size: 11px; }
-        .vp-qrow-cards .vp-qdur { font-size: 11px; }
+        .vp-qrow-cards .vp-qcard { width: 228px; padding: 5px 8px; }
+        .vp-qrow-cards { padding: 1px 0; }
+        .vp-panel-list { padding: 2px 0 4px; }
+        .vp-panel-list .vp-qcard { padding: 5px 8px; }
+        .vp-panel-sec { margin-top: 6px; }
         .vp-mini {
           flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 8px;
           border: 1px solid transparent; cursor: pointer; font-size: 11.5px; max-width: 220px;
@@ -2597,7 +2614,7 @@ window.__ModuleLoader__.load({
         </div>
         <div class="vp-bottom">
           <div class="vp-qhead">
-            <span class="vp-qhead-title">播放队列</span>
+            <span class="vp-panel-icon">♪</span><span class="vp-qhead-title">播放队列</span>
             <span class="vp-qhead-count"></span>
             <span class="vp-qhead-grow"></span>
             <span class="vp-qhead-idx">0 / 0</span>
@@ -3198,6 +3215,49 @@ window.__ModuleLoader__.load({
         });
       };
 
+      let albumMenu = null;
+      const closeAlbumMenu = () => {
+        if (albumMenu) { albumMenu.remove(); albumMenu = null; }
+      };
+      const openAlbumMenu = (entry, x, y) => {
+        closeAlbumMenu();
+        const menu = document.createElement('div');
+        menu.className = 'vp-album-menu';
+        const title = document.createElement('div');
+        title.className = 'vp-album-menu-title';
+        title.textContent = entry.name + ' · ' + entry.tracks.length + ' 首';
+        menu.append(title);
+        entry.tracks.forEach((track, i) => {
+          const row = document.createElement('div');
+          row.className = 'vp-album-menu-item';
+          const no = document.createElement('span');
+          no.className = 'no';
+          no.textContent = String(i + 1).padStart(2, '0');
+          const name = document.createElement('span');
+          name.className = 'nm';
+          name.textContent = track.title || track.path;
+          const time = document.createElement('span');
+          time.className = 'tm';
+          time.textContent = fmtDur(track.durationSec);
+          row.append(no, name, time);
+          row.addEventListener('click', () => {
+            closeAlbumMenu();
+            playLocal(entry.tracks, i);
+          });
+          menu.append(row);
+        });
+        wrap.append(menu);
+        const rect = menu.getBoundingClientRect();
+        menu.style.left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)) + 'px';
+        menu.style.top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)) + 'px';
+        albumMenu = menu;
+      };
+      document.addEventListener('pointerdown', (ev) => {
+        if (!albumMenu) return;
+        if (!ev.composedPath().includes(albumMenu)) closeAlbumMenu();
+      }, true);
+      window.addEventListener('scroll', closeAlbumMenu, true);
+
       const renderAlbumRow = () => {
         const line = document.createElement('div');
         line.className = 'vp-qrow-line';
@@ -3230,6 +3290,17 @@ window.__ModuleLoader__.load({
             renderTracks();
             renderQueueList();
           });
+          card.addEventListener('contextmenu', (ev) => {
+            ev.preventDefault();
+            if (selectedAlbum !== entry.key) {
+              selectedAlbum = entry.key;
+              try { localStorage.setItem(ALBUM_KEY, entry.key); } catch { /* ignore */ }
+              renderAlbums();
+              renderTracks();
+              renderQueueList();
+            }
+            openAlbumMenu(entry, ev.clientX, ev.clientY);
+          });
           cards.append(card);
         });
         if (!albums.length) {
@@ -3249,10 +3320,6 @@ window.__ModuleLoader__.load({
         qidx.textContent = (localIndex >= 0 ? localIndex + 1 : 0) + ' / ' + (localQueue ? localQueue.length : 0);
         const album = albums.find((a) => a.key === selectedAlbum);
         renderAlbumRow();
-        const orderTracks = (localQueue && localQueue.length) ? localQueue : (album ? album.tracks : []);
-        if (orderTracks.length) {
-          renderMiniRow('播放顺序', orderTracks, (localQueue && localQueue.length) ? localIndex : -1, (i) => playLocal(orderTracks, i));
-        }
         if (!album && !(localQueue && localQueue.length)) {
           const empty = document.createElement('div');
           empty.className = 'vp-album-empty';
