@@ -3851,9 +3851,26 @@ window.__ModuleLoader__.load({
       wrap.addEventListener('click', (ev) => {
         const btn = ev.target.closest('button');
         if (!btn) return;
-        if (btn.dataset.act === 'play') { panelTogglePlay(); setTimeout(refresh, 80); return; }
-        if (btn.dataset.act === 'prev') { panelSkip(-1); setTimeout(refresh, 300); return; }
-        if (btn.dataset.act === 'next') { panelSkip(1); setTimeout(refresh, 300); }
+        const act = btn.dataset.act || '';
+        if (!act) return;
+        if (localOwns) {
+          if (act === 'play') {
+            if (localAudio.paused) localAudio.play().catch(() => {});
+            else localAudio.pause();
+            setTimeout(refresh, 80);
+            return;
+          }
+          const dir = act === 'next' ? 1 : act === 'prev' ? -1 : 0;
+          if (dir) {
+            const next = localIndex + dir;
+            if (next >= 0 && next < localQueue.length) playLocal(localQueue, next);
+            setTimeout(refresh, 120);
+          }
+          return;
+        }
+        if (act === 'play') { panelTogglePlay(); setTimeout(refresh, 80); return; }
+        if (act === 'prev') { panelSkip(-1); setTimeout(refresh, 300); return; }
+        if (act === 'next') { panelSkip(1); setTimeout(refresh, 300); }
       });
 
       /* 音乐台版本 */
