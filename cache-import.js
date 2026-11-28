@@ -221,8 +221,10 @@ export function importFromCache(options = {}) {
     const songKey = row.provider + ':' + row.id;
     const signature = groupName + '|' + normalizeTitle(row.title);
 
-    // ① 这次/之前导入过同一个平台 id
-    if (manifest.songs[songKey]) { skipped += 1; duplicates += 1; continue; }
+    // ① 之前导入过同一个平台 id（文件仍存在才算数，删掉后允许重新导入）
+    const previous = manifest.songs[songKey];
+    if (previous && previous.file && existsSync(previous.file)) { skipped += 1; duplicates += 1; continue; }
+    if (previous) delete manifest.songs[songKey];
     // ② 目标目录里已有同名歌曲（不同编号或不同平台）
     if (existing.bySig.has(signature)) { skipped += 1; duplicates += 1; continue; }
     // ③ 与已有文件内容大小完全一致（跨平台同曲的兜底）
