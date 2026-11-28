@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync, mkdirSync, statSync, createReadStream, readdirSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
-import { addLocalFolder, registerLocalLibrary } from './local-library.js';
+import { addLocalFolder, registerLocalLibrary, removeLocalAlbum } from './local-library.js';
 import { importFromCache, listCacheSongs, resolveMusicPaths } from './cache-import.js';
 import { fileURLToPath } from 'node:url';
 
@@ -132,6 +132,20 @@ export function apply(ctx) {
   });
 
   registerLocalLibrary(register, PREFIX);
+
+  register(`${PREFIX}/local/remove-album`, async (req, res) => {
+    if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }); return; }
+    const body = await new Promise((resolvePromise) => {
+      let raw = '';
+      req.on('data', (chunk) => { raw += chunk; if (raw.length > 1e5) raw = raw.slice(0, 1e5); });
+      req.on('end', () => { try { resolvePromise(raw ? JSON.parse(raw) : {}); } catch { resolvePromise({}); } });
+      req.on('error', () => resolvePromise({}));
+    });
+    const dir = String(body && body.dir || '');
+    if (!dir) { sendJson(res, 400, { ok: false, error: '缺少专辑目录' }); return; }
+    const result = removeLocalAlbum(dir);
+    sendJson(res, result.ok ? 200 : 400, result);
+  });
 
   register(`${PREFIX}/local/cache-songs`, async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost');

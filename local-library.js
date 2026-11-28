@@ -6,7 +6,7 @@
  *
  * 配置：~/.dsh/vinyl-widget/config.json  { folders: string[] }
  */
-import { createReadStream, readdirSync, statSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { createReadStream, readdirSync, rmSync, statSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { parseFile } from 'music-metadata';
@@ -139,6 +139,22 @@ function readBody(req) {
     });
     req.on('error', reject);
   });
+}
+
+/** 删除一个专辑文件夹（仅允许配置目录内的子目录）。 */
+export function removeLocalAlbum(dir) {
+  const abs = resolve(String(dir || ''));
+  if (!abs || !underFolders(abs)) return { ok: false, error: '路径不在已配置的专辑目录内' };
+  if (config.folders.some((folder) => resolve(folder) === abs)) return { ok: false, error: '不能删除已配置的根目录' };
+  try {
+    rmSync(abs, { recursive: true, force: true });
+  } catch (error) {
+    return { ok: false, error: String(error && error.message ? error.message : error) };
+  }
+  cache.clear();
+  scanCache = null;
+  coverCache.clear();
+  return { ok: true, dir: abs };
 }
 
 /** 把目录加入本地专辑列表（导入缓存后自动注册）。 */

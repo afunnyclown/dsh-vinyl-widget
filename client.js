@@ -2389,9 +2389,16 @@ window.__ModuleLoader__.load({
         .vp-album-grid::-webkit-scrollbar-thumb { background: rgba(0,0,0,.18); border-radius: 3px; }
         .vp-album.dragging { opacity: .45; }
         .vp-album.drag-over .vp-album-cover { box-shadow: 0 0 0 2px #d1582b inset; }
-        .vp-album { border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; min-width: 0; }
+        .vp-album { position: relative; border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; min-width: 0; }
         .vp-album-cover { width: 100%; aspect-ratio: 1/1; border-radius: 10px; background: #dedad2 center/cover no-repeat; border: 2px solid transparent; }
         .vp-album.on .vp-album-cover { border-color: #d1582b; }
+        .vp-album-x {
+          position: absolute; top: 6px; right: 6px; z-index: 2; width: 18px; height: 18px; border-radius: 50%;
+          display: none; align-items: center; justify-content: center; cursor: pointer; font-size: 12px; line-height: 1;
+          color: #fff; background: rgba(30, 27, 23, .72); border: 1px solid rgba(255,255,255,.5);
+        }
+        .vp-album:hover .vp-album-x { display: flex; }
+        .vp-album-x:hover { background: #d1582b; }
         .vp-album-name { margin-top: 3px; font-size: 11px; opacity: .72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .vp-album-tracks { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding-top: 4px; scrollbar-width: thin; }
         .vp-album-tracks::-webkit-scrollbar { width: 6px; }
@@ -3822,7 +3829,31 @@ window.__ModuleLoader__.load({
           const name = document.createElement('div');
           name.className = 'vp-album-name';
           name.textContent = album.name;
-          card.append(cover, name);
+          const del = document.createElement('span');
+          del.className = 'vp-album-x';
+          del.textContent = '×';
+          del.title = '删除专辑';
+          del.addEventListener('click', async (ev) => {
+            ev.stopPropagation();
+            const ok = window.confirm('删除专辑「' + album.name + '」？\n会删除该文件夹里的歌曲、封面和歌词，且不可恢复。');
+            if (!ok) return;
+            try {
+              const res = await fetch('/vinyl-widget/local/remove-album', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ dir: album.key }),
+              });
+              const json = await res.json();
+              if (!json || !json.ok) { showPageNote('删除失败：' + ((json && json.error) || '未知错误')); return; }
+              showPageNote('已删除专辑：' + album.name);
+              await loadFolders();
+              await loadAlbums();
+              renderQueueList();
+            } catch (error) {
+              showPageNote('删除失败：' + (error && error.message ? error.message : error));
+            }
+          });
+          card.append(cover, name, del);
           card.draggable = true;
           card.addEventListener('dragstart', (ev) => {
             albumDragKey = album.key;

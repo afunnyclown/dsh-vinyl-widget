@@ -76,6 +76,7 @@ docs/                  credits、设计说明
 | `GET /vinyl-widget/local/lyrics?path=` | 同名 .lrc → 内嵌歌词 |
 | `GET /vinyl-widget/local/audio?path=` | 音频流（Range，可拖动进度） |
 | `GET /vinyl-widget/default-cover.jpg` | 默认封面 |
+| `POST /vinyl-widget/local/remove-album` | 删除专辑文件夹（仅配置目录内的子目录，根目录受保护） |
 | `POST /vinyl-widget/local/import-cache` | 从音乐台缓存导入（body: `{ targetDir?, seen }`） |
 
 ### Client 结构
