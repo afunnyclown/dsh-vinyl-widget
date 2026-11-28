@@ -6,7 +6,7 @@
  *
  * 配置：~/.dsh/vinyl-widget/config.json  { folders: string[] }
  */
-import { createReadStream, readdirSync, rmSync, statSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { createReadStream, readdirSync, rmSync, renameSync, statSync, readFileSync, writeFileSync, mkdirSync, existsSync, unlinkSync } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { parseFile } from 'music-metadata';
@@ -32,22 +32,10 @@ function loadConfig() {
     const raw = JSON.parse(readFileSync(CONFIG_FILE, 'utf8'));
     config = {
       folders: Array.isArray(raw.folders) ? raw.folders.filter((f) => typeof f === 'string' && f) : [],
-      albums: Array.isArray(raw.albums) ? raw.albums.filter((f) => typeof f === 'string' && f) : [],
+      hiddenAlbums: Array.isArray(raw.hiddenAlbums) ? raw.hiddenAlbums.filter((f) => typeof f === 'string' && f) : [],
     };
   } catch {
-    config = { folders: [], albums: [] };
-  }
-  // 迁移：旧配置没有 albums 时，把每个根目录下的子文件夹当作已导入专辑。
-  if (!Array.isArray(config.albums) || (config.albums.length === 0 && config.folders.length > 0)) {
-    config.albums = [];
-    for (const folder of config.folders) {
-      try {
-        for (const entry of readdirSync(folder, { withFileTypes: true })) {
-          if (entry.isDirectory() && !entry.name.startsWith('.')) config.albums.push(resolve(join(folder, entry.name)));
-        }
-      } catch { /* ignore */ }
-    }
-    saveConfigRaw();
+    config = { folders: [], hiddenAlbums: [] };
   }
 }
 function saveConfigRaw() {
@@ -127,12 +115,21 @@ async function readTrack(file) {
 }
 
 async function scanAll() {
-  const stamp = (config.albums || []).map((f) => {
+  const stamp = config.folders.map((f) => {
     try { const s = statSync(f); return `${f}:${s.mtimeMs}`; } catch { return `${f}:missing`; }
   }).join('|');
   if (scanCache && scanCache.stamp === stamp) return scanCache.tracks;
+  const hidden = new Set((config.hiddenAlbums || []).map((dir) => resolve(dir)));
   const files = [];
-  for (const album of config.albums || []) files.push(...walkFiles(album));
+  for (const folder of config.folders) {
+    for (const file of walkFiles(folder)) {
+      let skip = false;
+      for (const dir of hidden) {
+        if (resolve(file).startsWith(dir + sep)) { skip = true; break; }
+      }
+      if (!skip) files.push(file);
+    }
+  }
   const tracks = [];
   for (const file of files) {
     const track = await readTrack(file);
@@ -167,9 +164,10 @@ function readBody(req) {
 export function removeLocalAlbum(dir) {
   const abs = resolve(String(dir || ''));
   if (!abs) return { ok: false, error: '缺少专辑目录' };
-  const before = Array.isArray(config.albums) ? config.albums.length : 0;
-  config.albums = (config.albums || []).filter((item) => resolve(item) !== abs);
-  if (config.albums.length === before) return { ok: false, error: '该专辑不在列表中' };
+  if (!underFolders(abs)) return { ok: false, error: '路径不在已配置的专辑目录内' };
+  if (config.folders.some((folder) => resolve(folder) === abs)) return { ok: false, error: '不能移除根目录' };
+  if (!Array.isArray(config.hiddenAlbums)) config.hiddenAlbums = [];
+  if (!config.hiddenAlbums.some((item) => resolve(item) === abs)) config.hiddenAlbums.push(abs);
   saveConfig();
   cache.clear();
   scanCache = null;
@@ -194,38 +192,67 @@ export function addLocalFolder(folder) {
   if (!abs) return config.folders;
   try { if (!statSync(abs).isDirectory()) return config.folders; } catch { return config.folders; }
   if (!config.folders.includes(abs)) config.folders.push(abs);
-  addAlbumsIn(abs);
+  config.hiddenAlbums = (config.hiddenAlbums || []).filter((dir) => !resolve(dir).startsWith(abs + sep));
   saveConfig();
   cache.clear();
   scanCache = null;
   return config.folders;
 }
 
-/** 把一个根目录的下一层子文件夹登记为专辑（不清空已有列表）。 */
-function addAlbumsIn(root) {
-  if (!Array.isArray(config.albums)) config.albums = [];
-  try {
-    for (const entry of readdirSync(root, { withFileTypes: true })) {
-      if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
-      const dir = resolve(join(root, entry.name));
-      if (!config.albums.includes(dir)) config.albums.push(dir);
-    }
-  } catch { /* ignore */ }
-}
-
 /** 直接登记一张专辑目录（导入缓存后调用）。 */
 export function addLocalAlbum(dir) {
   const abs = resolve(String(dir || ''));
-  if (!abs || !underFolders(abs)) return config.albums;
-  try { if (!statSync(abs).isDirectory()) return config.albums; } catch { return config.albums; }
-  if (!Array.isArray(config.albums)) config.albums = [];
-  if (!config.albums.includes(abs)) {
-    config.albums.push(abs);
-    saveConfig();
-    cache.clear();
-    scanCache = null;
-  }
-  return config.albums;
+  if (!abs || !underFolders(abs)) return config.hiddenAlbums;
+  try { if (!statSync(abs).isDirectory()) return config.hiddenAlbums; } catch { return config.hiddenAlbums; }
+  config.hiddenAlbums = (config.hiddenAlbums || []).filter((item) => resolve(item) !== abs);
+  saveConfig();
+  cache.clear();
+  scanCache = null;
+  return config.hiddenAlbums;
+}
+
+/** 重命名专辑文件夹。 */
+export function renameLocalAlbum(dir, name) {
+  const abs = resolve(String(dir || ''));
+  const safe = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim();
+  if (!abs || !safe) return { ok: false, error: '缺少名称' };
+  if (!underFolders(abs)) return { ok: false, error: '路径不在已配置的专辑目录内' };
+  if (config.folders.some((folder) => resolve(folder) === abs)) return { ok: false, error: '根目录不能重命名' };
+  try { if (!statSync(abs).isDirectory()) return { ok: false, error: '不是文件夹' }; } catch { return { ok: false, error: '文件夹不存在' }; }
+  const target = join(dirname(abs), safe);
+  if (resolve(target) === abs) return { ok: true, dir: abs };
+  if (existsSync(target)) return { ok: false, error: '同名文件夹已存在' };
+  try { renameSync(abs, target); } catch (error) { return { ok: false, error: String(error && error.message ? error.message : error) }; }
+  config.hiddenAlbums = (config.hiddenAlbums || []).map((item) => (resolve(item) === abs ? target : item));
+  saveConfig();
+  cache.clear();
+  scanCache = null;
+  return { ok: true, dir: target };
+}
+
+/** 覆盖专辑封面（cover.jpg）。 */
+export function setLocalAlbumCover(dir, buffer) {
+  const abs = resolve(String(dir || ''));
+  if (!abs || !underFolders(abs)) return { ok: false, error: '路径不在已配置的专辑目录内' };
+  try { if (!statSync(abs).isDirectory()) return { ok: false, error: '不是文件夹' }; } catch { return { ok: false, error: '文件夹不存在' }; }
+  if (!buffer || buffer.length === 0 || buffer.length > 12 * 1024 * 1024) return { ok: false, error: '图片大小不合适' };
+  try { writeFileSync(join(abs, 'cover.jpg'), buffer); } catch (error) { return { ok: false, error: String(error && error.message ? error.message : error) }; }
+  coverCache.clear();
+  cache.clear();
+  scanCache = null;
+  return { ok: true, dir: abs };
+}
+
+/** 删除专辑里的一个曲目文件（以及同名歌词）。 */
+export function removeLocalTrack(file) {
+  const abs = resolve(String(file || ''));
+  if (!abs || !underFolders(abs)) return { ok: false, error: '路径不在已配置的专辑目录内' };
+  if (!AUDIO_EXT.has(extname(abs).toLowerCase())) return { ok: false, error: '不是音频文件' };
+  try { unlinkSync(abs); } catch (error) { return { ok: false, error: String(error && error.message ? error.message : error) }; }
+  try { unlinkSync(abs.replace(/\.[^.]+$/, '.lrc')); } catch { /* ignore */ }
+  cache.clear();
+  scanCache = null;
+  return { ok: true, file: abs };
 }
 
 export function registerLocalLibrary(register, prefix) {

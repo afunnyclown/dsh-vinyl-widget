@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync, mkdirSync, statSync, createReadStream, readdirSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
-import { addLocalAlbum, addLocalFolder, registerLocalLibrary, registerRoot, removeLocalAlbum } from './local-library.js';
+import { addLocalAlbum, addLocalFolder, registerLocalLibrary, registerRoot, removeLocalAlbum, renameLocalAlbum, removeLocalTrack, setLocalAlbumCover } from './local-library.js';
 import { importFromCache, listCacheSongs, resolveMusicPaths } from './cache-import.js';
 import { fileURLToPath } from 'node:url';
 
@@ -144,6 +144,37 @@ export function apply(ctx) {
     const dir = String(body && body.dir || '');
     if (!dir) { sendJson(res, 400, { ok: false, error: '缺少专辑目录' }); return; }
     const result = removeLocalAlbum(dir);
+    sendJson(res, result.ok ? 200 : 400, result);
+  });
+
+  const readJsonBody = (req) => new Promise((resolvePromise) => {
+    let raw = '';
+    req.on('data', (chunk) => { raw += chunk; if (raw.length > 24e6) raw = raw.slice(0, 24e6); });
+    req.on('end', () => { try { resolvePromise(raw ? JSON.parse(raw) : {}); } catch { resolvePromise({}); } });
+    req.on('error', () => resolvePromise({}));
+  });
+
+  register(`${PREFIX}/local/rename-album`, async (req, res) => {
+    if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }); return; }
+    const body = await readJsonBody(req);
+    const result = renameLocalAlbum(body && body.dir, body && body.name);
+    sendJson(res, result.ok ? 200 : 400, result);
+  });
+
+  register(`${PREFIX}/local/album-cover`, async (req, res) => {
+    if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }); return; }
+    const body = await readJsonBody(req);
+    const match = /^data:image\/[a-zA-Z0-9.+-]+;base64,(.+)$/.exec(String(body && body.dataUrl || ''));
+    if (!match) { sendJson(res, 400, { ok: false, error: '图片格式不支持' }); return; }
+    const buffer = Buffer.from(match[1], 'base64');
+    const result = setLocalAlbumCover(body && body.dir, buffer);
+    sendJson(res, result.ok ? 200 : 400, result);
+  });
+
+  register(`${PREFIX}/local/remove-track`, async (req, res) => {
+    if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }); return; }
+    const body = await readJsonBody(req);
+    const result = removeLocalTrack(body && body.path);
     sendJson(res, result.ok ? 200 : 400, result);
   });
 

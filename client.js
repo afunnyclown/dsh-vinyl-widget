@@ -2352,6 +2352,11 @@ window.__ModuleLoader__.load({
           background: rgba(30, 27, 23, .92); color: #f4efe6; font-size: 12px;
           box-shadow: 0 10px 26px rgba(0,0,0,.25); pointer-events: none;
         }
+        .vp-album-context { display: none; }
+        .vp-album-context.open { display: block; }
+        .vp-album-context .vp-album-menu-item {
+          width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 7px 10px; cursor: pointer;
+        }
         .vp-album-menu {
           position: fixed; z-index: 90; min-width: 220px; max-height: 320px; overflow-y: auto;
           padding: 6px; border-radius: 10px; font-size: 12.5px;
@@ -3766,6 +3771,182 @@ window.__ModuleLoader__.load({
         try { p.playList(tracks, index || 0); return true; } catch { return false; }
       };
 
+      /* ── 专辑右键菜单与编辑 ── */
+      const albumParentOf = (p) => String(p || '').replace(/[\\/][^\\/]+$/, '');
+      const albumBaseOf = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
+      const albumMenuEl = document.createElement('div');
+      albumMenuEl.className = 'vp-album-menu vp-album-context';
+      wrap.append(albumMenuEl);
+      const closeAlbumMenuEl = () => albumMenuEl.classList.remove('open');
+      const albumModal = (title) => {
+        const modal = document.createElement('div');
+        modal.className = 'vp-modal';
+        const panel = document.createElement('div');
+        panel.className = 'vp-modal-panel';
+        const head = document.createElement('div');
+        head.className = 'vp-modal-head';
+        head.textContent = title;
+        const body = document.createElement('div');
+        body.className = 'vp-modal-list';
+        const foot = document.createElement('div');
+        foot.className = 'vp-modal-foot';
+        panel.append(head, body, foot);
+        modal.append(panel);
+        wrap.append(modal);
+        return { modal, body, foot };
+      };
+      const reloadAlbumList = async () => {
+        await loadAlbums();
+        renderAlbums();
+        renderQueueList();
+      };
+      const openAlbumView = (album) => {
+        const { modal, body, foot } = albumModal('查看专辑：' + album.name);
+        album.tracks.forEach((track, i) => {
+          const row = document.createElement('label');
+          row.className = 'vp-modal-row';
+          const name = document.createElement('span');
+          name.className = 'vp-modal-name';
+          name.textContent = String(i + 1).padStart(2, '0') + ' ' + (track.title || albumBaseOf(track.path));
+          const time = document.createElement('span');
+          time.className = 'vp-modal-album';
+          time.textContent = fmtDur(track.durationSec);
+          row.append(name, time);
+          row.addEventListener('click', () => { modal.remove(); playTracks(album.tracks, i); });
+          body.append(row);
+        });
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = '关闭';
+        close.addEventListener('click', () => modal.remove());
+        foot.append(close);
+      };
+      const openAlbumRename = (album) => {
+        const { modal, body, foot } = albumModal('重命名专辑');
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = album.name;
+        input.style.cssText = 'width:100%;height:30px;border-radius:8px;padding:0 10px;font:inherit;';
+        body.append(input);
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.textContent = '取消';
+        cancel.addEventListener('click', () => modal.remove());
+        const ok = document.createElement('button');
+        ok.type = 'button';
+        ok.className = 'vp-modal-primary';
+        ok.textContent = '保存';
+        ok.addEventListener('click', async () => {
+          const name = (input.value || '').trim();
+          if (!name) return;
+          try {
+            const res = await fetch('/vinyl-widget/local/rename-album', {
+              method: 'POST', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ dir: album.key, name }),
+            });
+            const json = await res.json();
+            if (!json || !json.ok) { showPageNote('重命名失败：' + ((json && json.error) || '未知错误')); return; }
+            modal.remove();
+            showPageNote('已重命名为：' + name);
+            await reloadAlbumList();
+          } catch (error) { showPageNote('重命名失败：' + (error && error.message ? error.message : error)); }
+        });
+        foot.append(cancel, ok);
+        setTimeout(() => input.focus(), 30);
+      };
+      const openAlbumCover = (album) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.addEventListener('change', () => {
+          const file = input.files && input.files[0];
+          if (!file) return;
+          if (file.size > 8 * 1024 * 1024) { showPageNote('图片太大（上限 8MB）'); return; }
+          const reader = new FileReader();
+          reader.onload = async () => {
+            try {
+              const res = await fetch('/vinyl-widget/local/album-cover', {
+                method: 'POST', headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ dir: album.key, dataUrl: String(reader.result || '') }),
+              });
+              const json = await res.json();
+              if (!json || !json.ok) { showPageNote('更换封面失败：' + ((json && json.error) || '未知错误')); return; }
+              showPageNote('已更新封面：' + album.name);
+              await reloadAlbumList();
+            } catch (error) { showPageNote('更换封面失败：' + (error && error.message ? error.message : error)); }
+          };
+          reader.readAsDataURL(file);
+        });
+        input.click();
+      };
+      const openAlbumTracks = (album) => {
+        const { modal, body, foot } = albumModal('管理曲目：' + album.name);
+        album.tracks.forEach((track) => {
+          const row = document.createElement('div');
+          row.className = 'vp-modal-row';
+          const name = document.createElement('span');
+          name.className = 'vp-modal-name';
+          name.textContent = track.title || albumBaseOf(track.path);
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.textContent = '移除';
+          del.title = '从专辑中删除该曲目（不可恢复）';
+          del.addEventListener('click', async () => {
+            if (!window.confirm('从专辑删除「' + (track.title || '该曲目') + '」？\n会删除磁盘文件与同名歌词，不可恢复。')) return;
+            try {
+              const res = await fetch('/vinyl-widget/local/remove-track', {
+                method: 'POST', headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ path: track.path }),
+              });
+              const json = await res.json();
+              if (!json || !json.ok) { showPageNote('删除失败：' + ((json && json.error) || '未知错误')); return; }
+              modal.remove();
+              await reloadAlbumList();
+            } catch (error) { showPageNote('删除失败：' + (error && error.message ? error.message : error)); }
+          });
+          row.append(name, del);
+          body.append(row);
+        });
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'vp-modal-primary';
+        add.textContent = '从缓存添加曲目…';
+        add.addEventListener('click', () => {
+          modal.remove();
+          void openManualImport({ targetDir: albumParentOf(album.key), albumName: album.name });
+        });
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = '关闭';
+        close.addEventListener('click', () => modal.remove());
+        foot.append(add, close);
+      };
+      const openAlbumContext = (album, x, y) => {
+        albumMenuEl.textContent = '';
+        const actions = [
+          ['查看专辑', () => openAlbumView(album)],
+          ['编辑名称', () => openAlbumRename(album)],
+          ['更换封面', () => openAlbumCover(album)],
+          ['管理曲目（增删）', () => openAlbumTracks(album)],
+        ];
+        actions.forEach(([label, run]) => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'vp-album-menu-item';
+          item.textContent = label;
+          item.addEventListener('click', () => { closeAlbumMenuEl(); run(); });
+          albumMenuEl.append(item);
+        });
+        albumMenuEl.classList.add('open');
+        const rect = albumMenuEl.getBoundingClientRect();
+        albumMenuEl.style.left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)) + 'px';
+        albumMenuEl.style.top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)) + 'px';
+      };
+      document.addEventListener('pointerdown', (ev) => {
+        if (!albumMenuEl.classList.contains('open')) return;
+        if (!ev.composedPath().includes(albumMenuEl)) closeAlbumMenuEl();
+      }, true);
+
       const markCurrentTrack = () => {
         const p = vinylPlayer();
         let path = '';
@@ -3852,6 +4033,10 @@ window.__ModuleLoader__.load({
             } catch (error) {
               showPageNote('删除失败：' + (error && error.message ? error.message : error));
             }
+          });
+          card.addEventListener('contextmenu', (ev) => {
+            ev.preventDefault();
+            openAlbumContext(album, ev.clientX, ev.clientY);
           });
           card.append(cover, name, del);
           card.draggable = true;
@@ -4263,7 +4448,7 @@ window.__ModuleLoader__.load({
           const res = await fetch('/vinyl-widget/local/import-cache', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ ...extra, mode, targetDir: target, seen }),
+            body: JSON.stringify({ mode, seen, targetDir: extra.targetDir || target, ...extra }),
           });
           const json = await res.json();
           if (!json || !json.ok) {
@@ -4309,10 +4494,10 @@ window.__ModuleLoader__.load({
         if (!path.includes(importMenu) && !path.includes(wrap.querySelector('.vp-local-import'))) closeImportMenu();
       }, true);
 
-      const openManualImport = async () => {
+      const openManualImport = async (overrides = {}) => {
         let seen = {};
         try { seen = JSON.parse(localStorage.getItem(seenKey) || '{}') || {}; } catch { seen = {}; }
-        const target = (folderInput && folderInput.value ? folderInput.value : '').trim();
+        const target = String(overrides.targetDir || (folderInput && folderInput.value ? folderInput.value : '')).trim();
         const query = '/vinyl-widget/local/cache-songs?seen=' + encodeURIComponent(JSON.stringify(seen))
           + (target ? '&targetDir=' + encodeURIComponent(target) : '');
         let songs = [];
@@ -4436,7 +4621,7 @@ window.__ModuleLoader__.load({
         const nameInput = document.createElement('input');
         nameInput.type = 'text';
         nameInput.placeholder = '专辑名';
-        const albumOfFirst = (songs.find((song) => song.album) || {}).album || '我的专辑';
+        const albumOfFirst = overrides.albumName || (songs.find((song) => song.album) || {}).album || '我的专辑';
         nameInput.value = albumOfFirst;
         const cancel = document.createElement('button');
         cancel.type = 'button';
@@ -4451,7 +4636,7 @@ window.__ModuleLoader__.load({
           if (!keys.length) { showPageNote('请先勾选要导入的歌曲'); return; }
           const albumName = (nameInput.value || '').trim() || albumOfFirst;
           modal.remove();
-          void importCache('manual', { trackKeys: keys, albumName, coverKey: keys[0], coverDataUrl });
+          void importCache('manual', { trackKeys: keys, albumName, coverKey: keys[0], coverDataUrl, targetDir: overrides.targetDir });
         });
         foot.append(nameInput, cancel, confirm);
         panel.append(head, tabs, list, coverRow, foot);
