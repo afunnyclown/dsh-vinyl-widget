@@ -3644,6 +3644,17 @@ window.__ModuleLoader__.load({
         visit(document);
         return out;
       };
+      document.addEventListener('pointerdown', (ev) => {
+        const target = ev.target;
+        if (!target || typeof target.closest !== 'function') return;
+        if (!target.closest('[class*="mp-"]')) return;
+        if (!localOwns) return;
+        localOwns = false;
+        if (!localAudio.paused) { try { localAudio.pause(); } catch { /* ignore */ } }
+        deepCollect('audio').forEach((audio) => {
+          try { audio.muted = false; } catch { /* ignore */ }
+        });
+      }, true);
       const pausePanelAudio = () => {
         const p = vinylPlayer();
         if (p && typeof p.pause === 'function') { try { p.pause(); } catch { /* ignore */ } }
