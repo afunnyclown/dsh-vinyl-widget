@@ -2037,7 +2037,7 @@ window.__ModuleLoader__.load({
           font-size: 22px; font-weight: 700; font-style: italic; letter-spacing: .02em;
         }
 
-        .vp-grid { flex: 0 1 auto; min-height: 0; display: flex; gap: 0; align-items: stretch; }
+        .vp-grid { flex: 0 1 auto; width: 100%; min-height: 0; display: flex; gap: 0; align-items: stretch; }
         .vp-col {
           min-width: 0; min-height: 0; height: auto; display: flex; flex-direction: column; overflow: hidden;
           background: var(--dsw-alias-bg-layer-2, #f7f4ee);
@@ -2066,6 +2066,26 @@ window.__ModuleLoader__.load({
         .vp-float.open .vp-float-pop { display: flex; flex-direction: column; gap: 6px; }
         .vp-wrap.vp-dark .vp-float-pop { background: #1e1b17; border-color: rgba(255,255,255,.14); box-shadow: 0 16px 40px rgba(0,0,0,.5); }
         .vp-float-pop .vp-side-section { gap: 0; }
+
+        .vp-col-albums { flex: 0 0 auto; width: 320px; }
+        .vp-albums-head { display: flex; align-items: baseline; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.1)); }
+        .vp-albums-head .vp-sec-title { font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-size: 19px; font-weight: 700; }
+        .vp-album-link { margin-left: auto; background: transparent; border: 0; padding: 0; cursor: pointer; color: #d1582b; font-size: 11.5px; }
+        .vp-album-link:hover { text-decoration: underline; }
+        .vp-album-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 8px 0; overflow-y: auto; min-height: 0; flex: 0 1 auto; }
+        .vp-album { border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; min-width: 0; }
+        .vp-album-cover { width: 100%; aspect-ratio: 1/1; border-radius: 10px; background: #dedad2 center/cover no-repeat; border: 2px solid transparent; }
+        .vp-album.on .vp-album-cover { border-color: #d1582b; }
+        .vp-album-name { margin-top: 3px; font-size: 11px; opacity: .72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vp-album-tracks { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding-top: 4px; }
+        .vp-track-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; cursor: pointer; }
+        .vp-track-row:hover { background: color-mix(in srgb, var(--dsw-alias-text-1, #1c1a17) 5%, transparent); }
+        .vp-track-row.on { background: color-mix(in srgb, #d1582b 14%, transparent); }
+        .vp-track-no { width: 20px; flex: none; font-size: 11px; opacity: .5; font-variant-numeric: tabular-nums; }
+        .vp-track-name { flex: 1 1 auto; min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vp-track-time { flex: none; font-size: 11px; opacity: .55; font-variant-numeric: tabular-nums; }
+        .vp-album-empty { padding: 18px 8px; text-align: center; font-size: 12px; opacity: .6; line-height: 1.6; }
+        .vp-wrap.vp-dark .vp-album.on .vp-album-cover { border-color: #d1582b; }
         .vp-splitter {
           flex: none; width: 10px; cursor: col-resize; position: relative; align-self: stretch;
         }
@@ -2377,7 +2397,7 @@ window.__ModuleLoader__.load({
             </div>
           </div>
                     <div class="vp-splitter" data-split="left" title="拖动调整宽度"></div>
-          <div class="vp-col vp-mid">
+          <div class="vp-col vp-mid vp-col-mid">
             <div class="vp-mid-body"></div>
             <div class="vp-float">
               <button class="vp-float-head" data-float-toggle type="button">
@@ -2395,6 +2415,16 @@ window.__ModuleLoader__.load({
                 <div class="vp-music-status"><span>● 音乐台</span><b class="vp-music-ver">—</b></div>
               </div>
             </div>
+          </div>
+          <div class="vp-splitter" data-split="albums" title="拖动调整宽度"></div>
+          <div class="vp-col vp-col-albums">
+            <div class="vp-albums-head">
+              <span class="vp-sec-title">专辑</span>
+              <span class="vp-sec-no">04</span>
+              <button class="vp-album-link" data-lib-settings type="button">音乐目录 →</button>
+            </div>
+            <div class="vp-album-grid"></div>
+            <div class="vp-album-tracks"></div>
           </div>
         </div>
         <div class="vp-bottom">
@@ -2434,30 +2464,47 @@ window.__ModuleLoader__.load({
       } catch { /* ignore */ }
 
       const leftCol = wrap.querySelector('.vp-col-left');
+      const albumsCol = wrap.querySelector('.vp-col-albums');
       const COLS_KEY = 'dsh-vinyl-widget:panelColsV6';
       const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
       try {
         const saved = JSON.parse(localStorage.getItem(COLS_KEY) || 'null');
         if (saved && Number.isFinite(saved.left)) leftCol.style.width = clampNum(saved.left, 300, 620) + 'px';
+        if (saved && Number.isFinite(saved.albums) && albumsCol) albumsCol.style.width = clampNum(saved.albums, 240, 460) + 'px';
       } catch { /* ignore */ }
       let colDrag = null;
       wrap.querySelectorAll('.vp-splitter').forEach((handle) => {
         handle.addEventListener('pointerdown', (ev) => {
           ev.preventDefault();
-          colDrag = { startX: ev.clientX, left: leftCol.getBoundingClientRect().width, handle };
+          colDrag = {
+            which: handle.dataset.split,
+            startX: ev.clientX,
+            left: leftCol.getBoundingClientRect().width,
+            albums: albumsCol ? albumsCol.getBoundingClientRect().width : 320,
+            handle,
+          };
           handle.classList.add('drag');
           try { handle.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
         });
         handle.addEventListener('pointermove', (ev) => {
           if (!colDrag) return;
           const dx = ev.clientX - colDrag.startX;
-          leftCol.style.width = clampNum(colDrag.left + dx, 300, 620) + 'px';
+          if (colDrag.which === 'albums' && albumsCol) {
+            albumsCol.style.width = clampNum(colDrag.albums - dx, 240, 460) + 'px';
+          } else {
+            leftCol.style.width = clampNum(colDrag.left + dx, 300, 620) + 'px';
+          }
         });
         const endDrag = () => {
           if (!colDrag) return;
           colDrag.handle.classList.remove('drag');
           colDrag = null;
-          try { localStorage.setItem(COLS_KEY, JSON.stringify({ left: parseInt(leftCol.style.width, 10) || 460 })); } catch { /* ignore */ }
+          try {
+            localStorage.setItem(COLS_KEY, JSON.stringify({
+              left: parseInt(leftCol.style.width, 10) || 460,
+              albums: albumsCol ? (parseInt(albumsCol.style.width, 10) || 320) : 320,
+            }));
+          } catch { /* ignore */ }
         };
         handle.addEventListener('pointerup', endDrag);
         handle.addEventListener('pointercancel', endDrag);
@@ -2835,6 +2882,141 @@ window.__ModuleLoader__.load({
         });
       });
 
+      /* ── 专辑区 ── */
+      const albumGrid = wrap.querySelector('.vp-album-grid');
+      const albumTracksEl = wrap.querySelector('.vp-album-tracks');
+      const albumLink = wrap.querySelector('[data-lib-settings]');
+      const ALBUM_KEY = 'dsh-vinyl-widget:albumSelected';
+      let albums = [];
+      let selectedAlbum = '';
+      const dirOf = (p) => String(p || '').replace(/[\\/][^\\/]+$/, '').replace(/\\/g, '/');
+      const baseOf = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
+      const playTracks = (tracks, index) => {
+        const p = vinylPlayer();
+        if (!p || typeof p.playList !== 'function') return false;
+        try { p.playList(tracks, index || 0); return true; } catch { return false; }
+      };
+
+      const markCurrentTrack = () => {
+        const p = vinylPlayer();
+        let path = '';
+        try {
+          const snap = p && typeof p.getSnapshot === 'function' ? p.getSnapshot() : null;
+          if (snap && snap.index >= 0 && snap.queue) path = (snap.queue[snap.index] || {}).path || '';
+        } catch { /* ignore */ }
+        if (!path) return;
+        const dir = dirOf(path);
+        if (dir && dir !== selectedAlbum && albums.some((a) => a.key === dir)) {
+          selectedAlbum = dir;
+          try { localStorage.setItem(ALBUM_KEY, dir); } catch { /* ignore */ }
+          renderAlbums();
+          renderTracks();
+          return;
+        }
+        const album = albums.find((a) => a.key === selectedAlbum);
+        if (!album) return;
+        [...albumTracksEl.children].forEach((row, i) => {
+          const track = album.tracks[i];
+          row.classList.toggle('on', Boolean(track && track.path === path));
+        });
+      };
+
+      const renderTracks = () => {
+        const album = albums.find((a) => a.key === selectedAlbum);
+        albumTracksEl.textContent = '';
+        if (!album) return;
+        album.tracks.forEach((track, i) => {
+          const row = document.createElement('div');
+          row.className = 'vp-track-row';
+          const no = document.createElement('span');
+          no.className = 'vp-track-no';
+          no.textContent = String(i + 1).padStart(2, '0');
+          const name = document.createElement('span');
+          name.className = 'vp-track-name';
+          name.textContent = track.title || baseOf(track.path);
+          const time = document.createElement('span');
+          time.className = 'vp-track-time';
+          time.textContent = fmtDur(track.durationSec);
+          row.append(no, name, time);
+          row.addEventListener('click', () => playTracks(album.tracks, i));
+          albumTracksEl.append(row);
+        });
+        markCurrentTrack();
+      };
+
+      const renderAlbums = () => {
+        albumGrid.textContent = '';
+        for (const album of albums) {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'vp-album' + (album.key === selectedAlbum ? ' on' : '');
+          const cover = document.createElement('div');
+          cover.className = 'vp-album-cover';
+          cover.style.backgroundImage = 'url("' + album.cover + '")';
+          const name = document.createElement('div');
+          name.className = 'vp-album-name';
+          name.textContent = album.name;
+          card.append(cover, name);
+          card.addEventListener('click', () => {
+            if (selectedAlbum === album.key) { playTracks(album.tracks, 0); return; }
+            selectedAlbum = album.key;
+            try { localStorage.setItem(ALBUM_KEY, album.key); } catch { /* ignore */ }
+            renderAlbums();
+            renderTracks();
+          });
+          albumGrid.append(card);
+        }
+        if (!albums.length) {
+          const empty = document.createElement('div');
+          empty.className = 'vp-album-empty';
+          empty.textContent = '还没有本地专辑：把专辑文件夹加入音乐台的「音乐目录」后会自动出现';
+          albumTracksEl.append(empty);
+        }
+      };
+
+      const loadAlbums = async () => {
+        try {
+          const res = await fetch('/music/library', { cache: 'no-store' });
+          const json = await res.json();
+          const list = (json && (json.tracks || (json.result && json.result.tracks))) || [];
+          const map = new Map();
+          for (const track of list) {
+            if (!track || !track.path) continue;
+            const dir = dirOf(track.path);
+            if (!dir) continue;
+            if (!map.has(dir)) {
+              map.set(dir, {
+                key: dir,
+                name: baseOf(dir) || '未命名专辑',
+                cover: '/music/cover?path=' + encodeURIComponent(track.path),
+                tracks: [],
+              });
+            }
+            map.get(dir).tracks.push(track);
+          }
+          albums = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true }));
+          for (const album of albums) {
+            album.tracks.sort((a, b) => String(a.path).localeCompare(String(b.path), 'zh-Hans-CN', { numeric: true }));
+          }
+          let saved = '';
+          try { saved = localStorage.getItem(ALBUM_KEY) || ''; } catch { /* ignore */ }
+          if (!albums.some((a) => a.key === saved)) saved = albums.length ? albums[0].key : '';
+          selectedAlbum = saved;
+          renderAlbums();
+          renderTracks();
+        } catch { /* library unavailable */ }
+      };
+
+      if (albumLink) {
+        albumLink.addEventListener('click', () => {
+          const inPanel = (node) => node.closest('[class*="mp-"]') !== null;
+          const btn = [...document.querySelectorAll('button, [role="button"]')].find((b) => inPanel(b)
+            && /设置/.test((b.getAttribute('title') || '') + (b.getAttribute('aria-label') || '')));
+          if (btn) { btn.click(); return; }
+          albumLink.textContent = '音乐台 → 设置 → 音乐目录';
+        });
+      }
+
       /* ── 主刷新 ── */
       const refresh = () => {
         const p = vinylPlayer();
@@ -2882,6 +3064,7 @@ window.__ModuleLoader__.load({
         const meta = navigator.mediaSession && navigator.mediaSession.metadata;
         titleEl.textContent = (meta && meta.title) || '未在播放';
         artistEl.textContent = (meta && meta.artist) || '';
+        markCurrentTrack();
       };
 
       speedInput.addEventListener('input', () => {
@@ -2918,6 +3101,7 @@ window.__ModuleLoader__.load({
       const lyricTimer = setInterval(lyricTick, 250);
       void loadQueue();
       void loadVersion();
+      void loadAlbums();
       refresh();
       return () => {
         clearInterval(timer);
