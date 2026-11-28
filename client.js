@@ -1001,8 +1001,9 @@ window.__ModuleLoader__.load({
       const wLocalLine = () => {
         const local = [...document.querySelectorAll('audio')]
           .find((audio) => /\/vinyl-widget\/local\/audio/.test(audio.currentSrc || audio.src || ''));
+        if (!local) return null;
         const state = window.__dshVinylLyric;
-        if (!local || !state || !Array.isArray(state.lines) || !state.lines.length) return null;
+        if (!state || !Array.isArray(state.lines) || !state.lines.length) return '';
         const now = local.currentTime || 0;
         let current = null;
         for (const line of state.lines) {
@@ -2976,12 +2977,13 @@ window.__ModuleLoader__.load({
         return merged;
       };
 
-      const lyricState = { key: '', lines: [] };
+      const lyricState = { key: '', lines: [], source: 'panel' };
       const loadLyricFor = async (track) => {
         const key = track ? (track.onlineId || track.path || '') : '';
         if (key === lyricState.key) return;
         lyricState.key = key;
         lyricState.lines = [];
+        lyricState.source = 'panel';
         if (!track || !track.onlineId) { setLyric(''); return; }
         try {
           const res = await fetch('/music/lyrics/fetch?id=' + encodeURIComponent(track.onlineId), { cache: 'no-store' });
@@ -2999,6 +3001,7 @@ window.__ModuleLoader__.load({
         if (!key || key === lyricState.key) return;
         lyricState.key = key;
         lyricState.lines = [];
+        lyricState.source = 'local';
         try {
           const res = await fetch('/vinyl-widget/local/lyrics?path=' + encodeURIComponent(track.path), { cache: 'no-store' });
           const json = await res.json();
@@ -3030,6 +3033,7 @@ window.__ModuleLoader__.load({
 
       const lyricTick = () => {
         if (!lyricState.lines.length) {
+          if (lyricState.source === 'local') { setLyric(''); return; }
           const node = document.querySelector('.mp-composer-lyrics');
           setLyric(node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : '');
           return;
@@ -3056,9 +3060,7 @@ window.__ModuleLoader__.load({
         void loadLyricFor(panelQueue.tracks[index]);
         if (!localAudio.paused) localAudio.pause();
         document.querySelectorAll('audio').forEach((audio) => {
-          if (/\/music\/stream/.test(audio.currentSrc || audio.src || '')) {
-            try { audio.muted = false; } catch { /* ignore */ }
-          }
+          try { audio.muted = false; } catch { /* ignore */ }
         });
         const p = vinylPlayer();
         try {
@@ -3608,8 +3610,18 @@ window.__ModuleLoader__.load({
       let localFolders = [];
 
       const pausePanelAudio = () => {
+        const p = vinylPlayer();
+        if (p && typeof p.pause === 'function') { try { p.pause(); } catch { /* ignore */ } }
+        const inPanel = (node) => node.closest('[class*="mp-"]') !== null;
+        const pauseBtn = [...document.querySelectorAll('button, [role="button"]')].find((b) => inPanel(b)
+          && /暂停/.test((b.getAttribute('title') || '') + (b.getAttribute('aria-label') || '') + (b.textContent || '').trim().slice(0, 6)));
+        if (pauseBtn) { try { pauseBtn.click(); } catch { /* ignore */ } }
         document.querySelectorAll('audio').forEach((audio) => {
-          if (audio !== localAudio && /\/music\/stream/.test(audio.currentSrc || audio.src || '') && !audio.paused) audio.pause();
+          if (audio === localAudio) return;
+          const src = audio.currentSrc || audio.src || '';
+          if (/\/vinyl-widget\/local\/audio/.test(src)) return;
+          if (!audio.paused) { try { audio.pause(); } catch { /* ignore */ } }
+          try { audio.muted = true; } catch { /* ignore */ }
         });
       };
 
@@ -3633,14 +3645,7 @@ window.__ModuleLoader__.load({
         localAudio.src = '/vinyl-widget/local/audio?path=' + encodeURIComponent(track.path);
         localAudio.play().catch(() => {});
         localOwns = true;
-        const p = vinylPlayer();
-        if (p && typeof p.pause === 'function') { try { p.pause(); } catch { /* ignore */ } }
         pausePanelAudio();
-        document.querySelectorAll('audio').forEach((audio) => {
-          if (/\/music\/stream/.test(audio.currentSrc || audio.src || '')) {
-            try { audio.muted = true; } catch { /* ignore */ }
-          }
-        });
         setLocalMetadata(track);
         void loadLocalLyric(track);
         renderQueueList();
