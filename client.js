@@ -4456,7 +4456,7 @@ window.__ModuleLoader__.load({
             return;
           }
           if (!json.imported) {
-            showPageNote('没有可导入的缓存：音乐台已把播放过的歌自动整理成歌曲文件夹，直接看专辑列表即可');
+            showPageNote('缓存里没有可导入的歌：先在音乐台完整播放要导入的歌曲，再点导入（自动整理已关闭）');
             return;
           }
           showPageNote('导入完成：新增 ' + json.imported + ' 首，跳过 ' + (json.skipped || 0)
