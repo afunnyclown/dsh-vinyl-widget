@@ -751,7 +751,8 @@ window.__ModuleLoader__.load({
       /* ── playback bridge ──────────────────────────────────────────── */
 
       function findAudio() {
-        const list = [...document.querySelectorAll('audio')];
+        const list = [...document.querySelectorAll('audio')]
+          .filter((a) => linkOn() || !/\/music\/stream/.test(a.currentSrc || a.src || ''));
         if (!list.length) return null;
         return list.find((a) => /\/music\/stream|\/vinyl-widget\/local\/audio/.test(a.currentSrc || a.src || ''))
           || list.find((a) => !a.paused)
@@ -770,7 +771,15 @@ window.__ModuleLoader__.load({
         } catch { /* ignore */ }
       }
 
+      function linkOn() {
+        try { return window.__dshVinylLink !== false; } catch { return true; }
+      }
+      function localPlaying() {
+        return [...document.querySelectorAll('audio')]
+          .some((audio) => /\/vinyl-widget\/local\/audio/.test(audio.currentSrc || audio.src || '') && !audio.paused);
+      }
       function meta() {
+        if (!linkOn() && !localPlaying()) return fallbackMeta || null;
         const md = navigator.mediaSession && navigator.mediaSession.metadata;
         if (md && md.title) {
           const art = md.artwork && md.artwork.length ? md.artwork[md.artwork.length - 1].src : '';
@@ -1051,10 +1060,12 @@ window.__ModuleLoader__.load({
         const localNow = [...document.querySelectorAll('audio')]
           .find((audio) => /\/vinyl-widget\/local\/audio/.test(audio.currentSrc || audio.src || '') && !audio.paused);
         if (localNow) { localNow.pause(); setTimeout(paint, 60); return; }
-        try {
-          const p = window.__dshMusicPlayer;
-          if (p && typeof p.toggle === 'function') { p.toggle(); setTimeout(paint, 60); return; }
-        } catch { /* fall through */ }
+        if (linkOn()) {
+          try {
+            const p = window.__dshMusicPlayer;
+            if (p && typeof p.toggle === 'function') { p.toggle(); setTimeout(paint, 60); return; }
+          } catch { /* fall through */ }
+        }
         const audio = findAudio();
         if (!audio) {
           tip.innerHTML = '<b>还没开始播放</b><span>先在音乐台里放一首</span>';
@@ -1118,6 +1129,7 @@ window.__ModuleLoader__.load({
         } catch { /* ignore */ }
       }
       window.addEventListener('dsh-vinyl:config', syncFromSettings);
+      window.addEventListener('dsh-vinyl:link', () => setTimeout(paint, 30));
       window.addEventListener('resize', positionCaption);
 
       loadFallback();
@@ -3002,9 +3014,23 @@ window.__ModuleLoader__.load({
       const toggleLink = wrap.querySelector('[data-set="link"]');
       const togglePanel = wrap.querySelector('[data-set="panel"]');
       const syncSettingsUI = () => {
+        const musicRow = [...wrap.querySelectorAll('.vw-row')]
+          .find((row) => (row.querySelector('.vw-k')?.textContent || '').trim() === '音乐台');
+        if (musicRow) musicRow.style.display = settings.link ? '' : 'none';
         if (toggleLink) toggleLink.classList.toggle('on', settings.link);
         if (togglePanel) togglePanel.classList.toggle('on', settings.link && settings.panel);
         if (panelSec) panelSec.classList.toggle('hidden', !(settings.link && settings.panel));
+      };
+      const pausePanelPlayback = () => {
+        document.querySelectorAll('audio').forEach((audio) => {
+          if (/\/music\/stream/.test(audio.currentSrc || audio.src || '')) {
+            try { audio.pause(); } catch { /* ignore */ }
+          }
+        });
+      };
+      const broadcastLink = () => {
+        try { window.__dshVinylLink = settings.link; } catch { /* ignore */ }
+        try { window.dispatchEvent(new CustomEvent('dsh-vinyl:link', { detail: { on: settings.link } })); } catch { /* ignore */ }
       };
       const persistSettings = () => {
         try {
@@ -3027,9 +3053,15 @@ window.__ModuleLoader__.load({
       if (toggleLink) {
         toggleLink.addEventListener('click', () => {
           settings.link = !settings.link;
-          if (!settings.link) settings.panel = false;
+          if (!settings.link) {
+            settings.panel = false;
+            pausePanelPlayback();
+          }
           persistSettings();
           syncSettingsUI();
+      broadcastLink();
+          broadcastLink();
+          renderPanelList();
           void loadQueue();
         });
       }
