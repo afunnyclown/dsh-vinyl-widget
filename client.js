@@ -1977,7 +1977,7 @@ window.__ModuleLoader__.load({
           padding: 10px 22px 0; color: var(--dsw-alias-text-1, #1c1a17);
           background: var(--dsw-alias-bg-layer-1, transparent);
           font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
-          font-size: 13px; display: flex; flex-direction: column; gap: 8px;
+          font-size: 13px; display: flex; flex-direction: column; gap: 6px;
         }
         .vp-wrap * { box-sizing: border-box; }
         .vp-wrap.vp-dark {
@@ -2042,7 +2042,7 @@ window.__ModuleLoader__.load({
           min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden;
           background: var(--dsw-alias-bg-layer-2, #f7f4ee);
           border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08));
-          border-radius: 14px; padding: 12px 14px;
+          border-radius: 14px; padding: 10px 12px;
         }
         .vp-col-left { flex: 0 0 auto; width: 460px; }
         .vp-col-mid { flex: 1 1 0; min-width: 340px; }
@@ -2207,7 +2207,7 @@ window.__ModuleLoader__.load({
         .vp-music-status b { font-weight: 500; }
 
         /* bottom queue */
-        .vp-bottom { flex: none; display: flex; flex-direction: column; gap: 4px; padding-bottom: 4px; }
+        .vp-bottom { flex: none; display: flex; flex-direction: column; gap: 2px; padding-bottom: 2px; }
         .vp-qhead { display: flex; align-items: baseline; gap: 10px; }
         .vp-qhead-title { font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-style: italic; font-size: 15px; font-weight: 700; }
         .vp-qhead-count { font-size: 11.5px; opacity: .6; }
@@ -2242,8 +2242,8 @@ window.__ModuleLoader__.load({
 
         /* lyrics */
         .vp-lyric {
-          flex: none; min-height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-          gap: 4px; padding: 6px 8px 10px; position: relative; overflow: hidden;
+          flex: none; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 2px; padding: 0 8px 4px; position: relative; overflow: hidden;
         }
         .vp-lyric::before {
           content: '“'; position: absolute; left: 18px; top: 0; font-family: Georgia, serif;
@@ -2251,14 +2251,14 @@ window.__ModuleLoader__.load({
         }
         .vp-lyric-main {
           font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-style: italic;
-          font-size: 27px; line-height: 1.25; text-align: center; max-width: 92%;
+          font-size: 33px; line-height: 1.22; text-align: center; max-width: 94%;
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
           opacity: 0; transform: translateY(14px); transition: opacity .4s ease, transform .4s ease;
         }
         .vp-lyric-main.on { opacity: 1; transform: translateY(0); }
         .vp-lyric-main.swap { opacity: 0; transform: translateY(-14px); }
         .vp-lyric-sub {
-          font-size: 12.5px; opacity: 0; transform: translateY(8px);
+          font-size: 14px; opacity: 0; transform: translateY(8px);
           transition: opacity .4s ease .05s, transform .4s ease .05s; max-width: 92%;
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
@@ -2345,6 +2345,10 @@ window.__ModuleLoader__.load({
           <span class="vp-head-grow"></span>
           <button class="vp-theme-btn" data-theme-toggle title="切换深色 / 浅色">☾ 深色</button>
         </div>
+        <div class="vp-lyric">
+          <div class="vp-lyric-main"></div>
+          <div class="vp-lyric-sub"></div>
+        </div>
         <div class="vp-grid">
           <div class="vp-col vp-col-left">
             <div class="vp-player">
@@ -2402,10 +2406,7 @@ window.__ModuleLoader__.load({
             <span class="vp-qnav"><button data-qnav="-1" title="上一段">‹</button><button data-qnav="1" title="下一段">›</button></span>
           </div>
           <div class="vp-qlist"></div>
-          <div class="vp-lyric">
-            <div class="vp-lyric-main"></div>
-            <div class="vp-lyric-sub"></div>
-          </div>
+
         </div>`;
       root.append(wrap);
 
