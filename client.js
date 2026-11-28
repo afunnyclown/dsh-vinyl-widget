@@ -141,6 +141,7 @@ window.__ModuleLoader__.load({
         arm: NS + ':arm',
         speed: NS + ':speed',
         cap: NS + ':cap',
+        coverAuto: NS + ':coverAuto',
       };
 
 
@@ -541,6 +542,7 @@ window.__ModuleLoader__.load({
       /* ── size ─────────────────────────────────────────────────────── */
 
       let capOn = read(K.cap, '1') !== '0';
+      let coverAuto = read(K.coverAuto, '1') !== '0';
       let capHeight = 0;
 
       function layoutHost() {
@@ -1185,7 +1187,7 @@ window.__ModuleLoader__.load({
 
         positionCaption();
 
-        const cover = customLabel || (m && m.cover) || '';
+        const cover = coverAuto ? ((m && m.cover) || customLabel) : customLabel;
         wrap.classList.toggle('has-cover', Boolean(cover));
         if (cover && img.dataset.src !== cover) {
           img.dataset.src = cover;
@@ -1253,6 +1255,7 @@ window.__ModuleLoader__.load({
           applyArm(read(K.arm, '1') !== '0');
           applySpeed(read(K.speed, '33'));
           capOn = read(K.cap, '1') !== '0';
+          coverAuto = read(K.coverAuto, '1') !== '0';
           layoutHost();
           if (!read(K.pos, '')) {
             host.style.left = 'auto';
@@ -2712,6 +2715,7 @@ window.__ModuleLoader__.load({
         </div>
         <div class="vp-settings-pop">
           <div class="vp-set-row"><span>关联音乐插件</span><button class="vp-toggle" data-set="link" type="button"></button></div>
+          <div class="vp-set-row"><span>封面跟随歌曲</span><button class="vp-toggle" data-set="cover" type="button"></button></div>
           <div class="vp-set-row"><span>本地播放</span>
             <span class="vp-seg">
               <button type="button" data-loopmode="order">顺序</button>
@@ -3269,11 +3273,22 @@ window.__ModuleLoader__.load({
       const settingsPop = wrap.querySelector('.vp-settings-pop');
       const gear = wrap.querySelector('[data-vp-settings]');
       const toggleLink = wrap.querySelector('[data-set="link"]');
+      const toggleCover = wrap.querySelector('[data-set="cover"]');
+      let coverAuto = (() => { try { return localStorage.getItem('dsh-vinyl-widget:coverAuto') !== '0'; } catch { return true; } })();
+      const setCoverAuto = (value) => {
+        coverAuto = value;
+        try { localStorage.setItem('dsh-vinyl-widget:coverAuto', coverAuto ? '1' : '0'); } catch { /* ignore */ }
+        if (toggleCover) toggleCover.classList.toggle('on', coverAuto);
+        try { window.dispatchEvent(new CustomEvent('dsh-vinyl:config')); } catch { /* ignore */ }
+        refresh();
+      };
+      if (toggleCover) toggleCover.addEventListener('click', () => setCoverAuto(!coverAuto));
       const syncSettingsUI = () => {
         const musicRow = [...wrap.querySelectorAll('.vw-row')]
           .find((row) => (row.querySelector('.vw-k')?.textContent || '').trim() === '音乐台');
         if (musicRow) musicRow.style.display = settings.link ? '' : 'none';
         if (toggleLink) toggleLink.classList.toggle('on', settings.link);
+        if (toggleCover) toggleCover.classList.toggle('on', coverAuto);
         if (panelSec) panelSec.classList.toggle('hidden', !settings.link);
       };
       const pausePanelPlayback = () => {
@@ -4246,7 +4261,9 @@ window.__ModuleLoader__.load({
         stage.classList.toggle('has-disc', Boolean(discImg));
         stage.classList.toggle('no-arm', (() => { try { return localStorage.getItem('dsh-vinyl-widget:arm') === '0'; } catch { return false; } })());
 
-        const cover = (() => { try { return localStorage.getItem('dsh-vinyl-widget:label') || ''; } catch { return ''; } })();
+        const chosen = (() => { try { return localStorage.getItem('dsh-vinyl-widget:label') || ''; } catch { return ''; } })();
+        const sharedNow = VinylCore.track();
+        const cover = coverAuto ? ((sharedNow && sharedNow.cover) || chosen) : chosen;
         if (cover && labelImg.dataset.src !== cover) {
           labelImg.dataset.src = cover;
           labelImg.src = cover;
