@@ -88,6 +88,34 @@ factory 作用域
 
 ---
 
+### 本地专辑约定（导入格式）
+
+用户在「专辑 → 文件夹」填**父目录**；每个子文件夹 = 一张专辑：
+
+```
+D:\音乐库\
+├─ 专辑 A\                 ← 专辑名 = 文件夹名
+│  ├─ 01 - 歌名.flac        ← 曲目名默认取文件名/tag
+│  ├─ 02 - 歌名.mp3
+│  ├─ cover.jpg             ← 可选：文件夹封面
+│  └─ 01 - 歌名.lrc         ← 可选：与音频同名的歌词
+└─ 专辑 B\
+```
+
+| 项 | 规则 |
+|---|---|
+| 音频格式 | `.mp3 .flac .m4a .ogg .opus .wav .aac`（见 `local-library.js` 的 `AUDIO_EXT`） |
+| 封面查找顺序 | ① 音频内嵌图 ② 同目录 `cover.jpg / cover.jpeg / cover.png / folder.jpg / folder.png / front.jpg` ③ `/vinyl-widget/default-cover.jpg` |
+| 歌词查找顺序 | ① 同名 `.lrc`（其次 `.LRC` / `.txt`）② 内嵌歌词（ID3 USLT / FLAC LYRICS / M4A ©lyr） |
+| 曲目排序 | 文件名自然排序（`01 -` 前缀最稳） |
+| 扫描范围 | 递归子目录，最多 8 层、5000 个文件；目录变更后全量重扫 |
+| 配置位置 | `~/.dsh/vinyl-widget/config.json` 的 `folders` 数组 |
+| 路径安全 | 只允许访问 `folders` 内的文件，越权返回 403 |
+
+> **新增音频格式**：改 `local-library.js` 的 `AUDIO_EXT` 集合与 `MIME` 表（流接口按扩展名给 Content-Type），改完重挂插件。
+>
+> 注意区分：样式/封面库的「文件夹导入」是另一条路径——只扫**当前层**、`png/jpg/jpeg/webp/gif`、单文件 ≤25MB、最多 300 张，不递归。
+
 ## 音源所有权（最重要）
 
 本地播放器与音乐台是两套独立音源，靠所有权隔离：
