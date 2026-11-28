@@ -4263,7 +4263,9 @@ window.__ModuleLoader__.load({
 
         const chosen = (() => { try { return localStorage.getItem('dsh-vinyl-widget:label') || ''; } catch { return ''; } })();
         const sharedNow = VinylCore.track();
-        const cover = coverAuto ? ((sharedNow && sharedNow.cover) || chosen) : chosen;
+        const queueCover = (panelQueue.tracks[panelQueue.index] || {}).coverUrl || '';
+        const autoCover = (sharedNow && sharedNow.cover) || queueCover;
+        const cover = coverAuto ? (autoCover || chosen) : chosen;
         if (cover && labelImg.dataset.src !== cover) {
           labelImg.dataset.src = cover;
           labelImg.src = cover;
