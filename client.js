@@ -3322,6 +3322,15 @@ window.__ModuleLoader__.load({
       const gear = wrap.querySelector('[data-vp-settings]');
       const toggleLink = wrap.querySelector('[data-set="link"]');
       const toggleCover = wrap.querySelector('[data-set="cover"]');
+      let coverAuto = (() => { try { return localStorage.getItem('dsh-vinyl-widget:coverAuto') !== '0'; } catch { return true; } })();
+      const setCoverAuto = (value) => {
+        coverAuto = value;
+        try { localStorage.setItem('dsh-vinyl-widget:coverAuto', coverAuto ? '1' : '0'); } catch { /* ignore */ }
+        if (toggleCover) toggleCover.classList.toggle('on', coverAuto);
+        try { window.dispatchEvent(new CustomEvent('dsh-vinyl:config')); } catch { /* ignore */ }
+        refresh();
+      };
+      if (toggleCover) toggleCover.addEventListener('click', () => setCoverAuto(!coverAuto));
       const syncSettingsUI = () => {
         const musicRow = [...wrap.querySelectorAll('.vw-row')]
           .find((row) => (row.querySelector('.vw-k')?.textContent || '').trim() === '音乐台');
