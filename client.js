@@ -2047,8 +2047,8 @@ window.__ModuleLoader__.load({
         .vp-col-left { flex: 0 0 auto; width: 460px; }
         .vp-col-mid { flex: 1 1 0; min-width: 340px; }
         .vp-col-mid { position: relative; }
-        .vp-mid-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-        .vp-float { flex: none; position: relative; border-top: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08)); margin-top: 4px; }
+        .vp-mid-body { flex: 0 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+        .vp-float { flex: none; position: relative; border-top: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08)); margin-top: 10px; }
         .vp-float-head {
           width: 100%; display: flex; align-items: baseline; gap: 8px; padding: 8px 0 4px;
           background: transparent; border: 0; color: inherit; cursor: pointer; text-align: left;
