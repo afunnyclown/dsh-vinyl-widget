@@ -2000,10 +2000,10 @@ window.__ModuleLoader__.load({
       panelCssCache = `
         .vp-wrap {
           box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden;
-          padding: 10px 22px 0; color: var(--dsw-alias-text-1, #1c1a17);
+          padding: 8px 22px 10px; color: var(--dsw-alias-text-1, #1c1a17);
           background: var(--dsw-alias-bg-layer-1, transparent);
           font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
-          font-size: 13px; display: flex; flex-direction: column; gap: 6px;
+          font-size: 13px; display: flex; flex-direction: column; gap: 5px;
         }
         .vp-wrap * { box-sizing: border-box; }
         .vp-wrap.vp-dark {
@@ -2063,12 +2063,12 @@ window.__ModuleLoader__.load({
           font-size: 22px; font-weight: 700; font-style: italic; letter-spacing: .02em;
         }
 
-        .vp-grid { flex: 1 1 auto; width: 100%; min-height: 0; display: flex; gap: 0; align-items: stretch; }
+        .vp-grid { flex: 0 1 auto; width: 100%; min-height: 0; display: flex; gap: 0; align-items: stretch; }
         .vp-col {
           min-width: 0; min-height: 0; height: auto; display: flex; flex-direction: column; overflow: hidden;
           background: var(--dsw-alias-bg-layer-2, #f7f4ee);
           border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08));
-          border-radius: 14px; padding: 10px 12px;
+          border-radius: 14px; padding: 8px 12px;
         }
         .vp-col-left { flex: 0 0 auto; width: 460px; }
         .vp-col-mid { flex: 1 1 0; min-width: 340px; }
@@ -2236,7 +2236,7 @@ window.__ModuleLoader__.load({
           font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; opacity: .62;
         }
         .vp-eyebrow::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #d1582b; }
-        .vp-stage { position: relative; width: 100%; max-width: 300px; aspect-ratio: 1/1; margin: 2px auto 0; flex: none; }
+        .vp-stage { position: relative; width: 100%; max-width: 262px; aspect-ratio: 1/1; margin: 0 auto; flex: none; }
         .vp-disc {
           position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
           background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.05), transparent 58%),
@@ -2359,7 +2359,7 @@ window.__ModuleLoader__.load({
         /* bottom queue */
         .vp-bottom { flex: 0 0 auto; flex: none; margin-top: 8px; display: flex; flex-direction: column; gap: 2px; padding-bottom: 2px; }
         .vp-qhead {
-          display: flex; align-items: baseline; gap: 10px; padding-bottom: 6px;
+          display: flex; align-items: baseline; gap: 10px; padding-bottom: 4px;
           border-bottom: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.1));
         }
         .vp-qhead-title {
@@ -2434,8 +2434,8 @@ window.__ModuleLoader__.load({
 
         /* lyrics */
         .vp-lyric {
-          flex: none; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-          gap: 2px; padding: 0 8px 4px; position: relative; overflow: hidden;
+          flex: none; min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 1px; padding: 0 8px 2px; position: relative; overflow: hidden;
         }
         .vp-lyric::before {
           content: '“'; position: absolute; left: 18px; top: 0; font-family: Georgia, serif;
@@ -2443,14 +2443,14 @@ window.__ModuleLoader__.load({
         }
         .vp-lyric-main {
           font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-style: italic;
-          font-size: 33px; line-height: 1.22; text-align: center; max-width: 94%;
+          font-size: 29px; line-height: 1.18; text-align: center; max-width: 94%;
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
           opacity: 0; transform: translateY(14px); transition: opacity .4s ease, transform .4s ease;
         }
         .vp-lyric-main.on { opacity: 1; transform: translateY(0); }
         .vp-lyric-main.swap { opacity: 0; transform: translateY(-14px); }
         .vp-lyric-sub {
-          font-size: 14px; opacity: 0; transform: translateY(8px);
+          font-size: 13px; opacity: 0; transform: translateY(8px);
           transition: opacity .4s ease .05s, transform .4s ease .05s; max-width: 92%;
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
@@ -2462,7 +2462,10 @@ window.__ModuleLoader__.load({
         .vp-mid .vw-card, .vp-side .vw-card { display: none; }
         .vp-mid .vw-section, .vp-side .vw-section { margin: 0; }
         .vp-mid .vw-section-title, .vp-side .vw-section-title { display: none; }
-        .vp-mid .vw-row, .vp-side .vw-row { min-height: 32px; gap: 8px; justify-content: space-between; }
+        .vp-mid .vw-row, .vp-side .vw-row { min-height: 26px; gap: 8px; justify-content: space-between; }
+        .vp-mid .vw-gallery-wrap { gap: 4px; padding: 4px 2px 0; }
+        .vp-mid .vw-gallery { min-height: 46px; padding: 0 0 2px; }
+        .vp-mid .vp-sec { gap: 0; }
         .vp-mid .vw-k, .vp-side .vw-k { width: auto; font-size: 12.5px; opacity: .82; }
         .vp-mid .vw-btn, .vp-side .vw-btn { height: 26px; padding: 0 10px; font-size: 12px; }
         .vp-mid .vw-btn-ghost, .vp-side .vw-btn-ghost { border-color: transparent; padding: 0 4px; }
