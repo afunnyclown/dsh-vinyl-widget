@@ -2046,7 +2046,26 @@ window.__ModuleLoader__.load({
         }
         .vp-col-left { flex: 0 0 auto; width: 460px; }
         .vp-col-mid { flex: 1 1 0; min-width: 340px; }
-        .vp-col-side { flex: 0 0 auto; width: 300px; }
+        .vp-col-mid { position: relative; }
+        .vp-mid-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+        .vp-float { flex: none; position: relative; border-top: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08)); margin-top: 4px; }
+        .vp-float-head {
+          width: 100%; display: flex; align-items: baseline; gap: 8px; padding: 8px 0 4px;
+          background: transparent; border: 0; color: inherit; cursor: pointer; text-align: left;
+        }
+        .vp-float-title { font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-size: 15px; font-weight: 700; }
+        .vp-float-head .vp-sec-no { margin-left: 2px; }
+        .vp-float-state { margin-left: auto; font-size: 11.5px; opacity: .6; }
+        .vp-float-pop {
+          display: none; position: absolute; right: 0; left: auto; bottom: calc(100% + 6px); z-index: 40;
+          width: min(360px, 100%); padding: 10px 12px; border-radius: 12px; max-height: 52vh; overflow: auto;
+          background: var(--dsw-alias-bg-layer-1, #fdfcf9);
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12));
+          box-shadow: 0 16px 40px rgba(0,0,0,.18);
+        }
+        .vp-float.open .vp-float-pop { display: flex; flex-direction: column; gap: 6px; }
+        .vp-wrap.vp-dark .vp-float-pop { background: #1e1b17; border-color: rgba(255,255,255,.14); box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+        .vp-float-pop .vp-side-section { gap: 0; }
         .vp-splitter {
           flex: none; width: 10px; cursor: col-resize; position: relative; align-self: stretch;
         }
@@ -2353,17 +2372,25 @@ window.__ModuleLoader__.load({
               </div>
             </div>
           </div>
-          <div class="vp-splitter" data-split="left" title="拖动调整宽度"></div>
-          <div class="vp-col vp-mid"></div>
-          <div class="vp-splitter" data-split="mid" title="拖动调整宽度"></div>
-          <div class="vp-col vp-side">
-            <div class="vp-side-section vp-side-rows"></div>
-            <div class="vp-preview-card">
-              <div class="vp-preview-title"><span>悬浮窗预览</span><span class="vp-preview-hint">拖动定位 · 滚轮缩放</span></div>
-              <div class="vp-preview-disc"></div>
-              <div class="vp-preview-caption">VINYL / MINI</div>
+                    <div class="vp-splitter" data-split="left" title="拖动调整宽度"></div>
+          <div class="vp-col vp-mid">
+            <div class="vp-mid-body"></div>
+            <div class="vp-float">
+              <button class="vp-float-head" data-float-toggle type="button">
+                <span class="vp-float-title">悬浮窗</span>
+                <span class="vp-sec-no">03</span>
+                <span class="vp-float-state">展开 ▾</span>
+              </button>
+              <div class="vp-float-pop">
+                <div class="vp-side-section vp-side-rows"></div>
+                <div class="vp-preview-card">
+                  <div class="vp-preview-title"><span>悬浮窗预览</span><span class="vp-preview-hint">拖动定位 · 滚轮缩放</span></div>
+                  <div class="vp-preview-disc"></div>
+                  <div class="vp-preview-caption">VINYL / MINI</div>
+                </div>
+                <div class="vp-music-status"><span>● 音乐台</span><b class="vp-music-ver">—</b></div>
+              </div>
             </div>
-            <div class="vp-music-status"><span>● 音乐台</span><b class="vp-music-ver">—</b></div>
           </div>
         </div>
         <div class="vp-bottom">
@@ -2406,57 +2433,63 @@ window.__ModuleLoader__.load({
       } catch { /* ignore */ }
 
       const leftCol = wrap.querySelector('.vp-col-left');
-      const sideCol = wrap.querySelector('.vp-col-side');
       const COLS_KEY = 'dsh-vinyl-widget:panelColsV6';
       const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-      const applyCols = (left, side) => {
-        if (Number.isFinite(left)) leftCol.style.width = clampNum(left, 300, 620) + 'px';
-        if (Number.isFinite(side)) sideCol.style.width = clampNum(side, 260, 460) + 'px';
-      };
       try {
         const saved = JSON.parse(localStorage.getItem(COLS_KEY) || 'null');
-        if (saved) applyCols(saved.left, saved.side);
+        if (saved && Number.isFinite(saved.left)) leftCol.style.width = clampNum(saved.left, 300, 620) + 'px';
       } catch { /* ignore */ }
-      const saveCols = () => {
-        try {
-          localStorage.setItem(COLS_KEY, JSON.stringify({
-            left: parseInt(leftCol.style.width, 10) || 460,
-            side: parseInt(sideCol.style.width, 10) || 300,
-          }));
-        } catch { /* ignore */ }
-      };
       let colDrag = null;
       wrap.querySelectorAll('.vp-splitter').forEach((handle) => {
         handle.addEventListener('pointerdown', (ev) => {
           ev.preventDefault();
-          colDrag = {
-            which: handle.dataset.split,
-            startX: ev.clientX,
-            left: leftCol.getBoundingClientRect().width,
-            side: sideCol.getBoundingClientRect().width,
-            handle,
-          };
+          colDrag = { startX: ev.clientX, left: leftCol.getBoundingClientRect().width, handle };
           handle.classList.add('drag');
           try { handle.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
         });
         handle.addEventListener('pointermove', (ev) => {
           if (!colDrag) return;
           const dx = ev.clientX - colDrag.startX;
-          if (colDrag.which === 'left') {
-            leftCol.style.width = clampNum(colDrag.left + dx, 300, 620) + 'px';
-          } else {
-            sideCol.style.width = clampNum(colDrag.side - dx, 260, 460) + 'px';
-          }
+          leftCol.style.width = clampNum(colDrag.left + dx, 300, 620) + 'px';
         });
         const endDrag = () => {
           if (!colDrag) return;
           colDrag.handle.classList.remove('drag');
           colDrag = null;
-          saveCols();
+          try { localStorage.setItem(COLS_KEY, JSON.stringify({ left: parseInt(leftCol.style.width, 10) || 460 })); } catch { /* ignore */ }
         };
         handle.addEventListener('pointerup', endDrag);
         handle.addEventListener('pointercancel', endDrag);
       });
+
+      const floatBox = wrap.querySelector('.vp-float');
+      const floatState = wrap.querySelector('.vp-float-state');
+      const FLOAT_KEY = 'dsh-vinyl-widget:panelFloatOpen';
+      const applyFloat = (open) => {
+        if (!floatBox) return;
+        floatBox.classList.toggle('open', open);
+        if (floatState) floatState.textContent = open ? '收起 ▴' : '展开 ▾';
+        try { localStorage.setItem(FLOAT_KEY, open ? '1' : '0'); } catch { /* ignore */ }
+      };
+      let floatOpen = false;
+      try { floatOpen = localStorage.getItem(FLOAT_KEY) === '1'; } catch { /* ignore */ }
+      applyFloat(floatOpen);
+      const floatHead = wrap.querySelector('[data-float-toggle]');
+      if (floatHead) {
+        floatHead.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          floatOpen = !floatOpen;
+          applyFloat(floatOpen);
+        });
+      }
+      const closeFloatOnOutside = (ev) => {
+        if (!floatOpen) return;
+        if (!ev.composedPath().includes(floatBox)) {
+          floatOpen = false;
+          applyFloat(false);
+        }
+      };
+      document.addEventListener('pointerdown', closeFloatOnOutside, true);
 
       const themeBtn = wrap.querySelector('[data-theme-toggle]');
       const THEME_KEY = 'dsh-vinyl-widget:panelTheme';
@@ -2499,7 +2532,7 @@ window.__ModuleLoader__.load({
       const disposeSettings = mountSettings(settingsHost);
       const sections = [...settingsHost.querySelectorAll(':scope > .vw-section')];
       const byTitle = (title) => sections.find((sec) => (sec.querySelector('.vw-section-title')?.textContent || '').trim() === title);
-      const mid = wrap.querySelector('.vp-mid');
+      const mid = wrap.querySelector('.vp-mid-body');
       const sideRows = wrap.querySelector('.vp-side-rows');
 
       const makeSec = (title, no) => {
@@ -2889,6 +2922,7 @@ window.__ModuleLoader__.load({
         clearInterval(timer);
         clearInterval(queueTimer);
         clearInterval(lyricTimer);
+        document.removeEventListener('pointerdown', closeFloatOnOutside, true);
         window.removeEventListener('dsh-vinyl:config', refresh);
         for (const evt of ['play', 'pause', 'ended', 'loadedmetadata', 'seeking']) {
           document.removeEventListener(evt, audioRefresh, true);
