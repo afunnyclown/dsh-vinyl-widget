@@ -2037,9 +2037,9 @@ window.__ModuleLoader__.load({
           font-size: 22px; font-weight: 700; font-style: italic; letter-spacing: .02em;
         }
 
-        .vp-grid { flex: 1 1 auto; min-height: 0; display: flex; gap: 0; align-items: stretch; }
+        .vp-grid { flex: 0 1 auto; min-height: 0; display: flex; gap: 0; align-items: flex-start; }
         .vp-col {
-          min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden;
+          min-width: 0; min-height: 0; height: auto; display: flex; flex-direction: column; overflow: hidden;
           background: var(--dsw-alias-bg-layer-2, #f7f4ee);
           border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.08));
           border-radius: 14px; padding: 10px 12px;
@@ -2207,7 +2207,7 @@ window.__ModuleLoader__.load({
         .vp-music-status b { font-weight: 500; }
 
         /* bottom queue */
-        .vp-bottom { flex: none; display: flex; flex-direction: column; gap: 2px; padding-bottom: 2px; }
+        .vp-bottom { flex: none; margin-top: auto; display: flex; flex-direction: column; gap: 2px; padding-bottom: 2px; }
         .vp-qhead { display: flex; align-items: baseline; gap: 10px; }
         .vp-qhead-title { font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-style: italic; font-size: 15px; font-weight: 700; }
         .vp-qhead-count { font-size: 11.5px; opacity: .6; }
