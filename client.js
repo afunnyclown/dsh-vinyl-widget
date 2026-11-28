@@ -2099,6 +2099,18 @@ window.__ModuleLoader__.load({
         .vp-album-empty { padding: 18px 8px; text-align: center; font-size: 12px; opacity: .6; line-height: 1.6; }
         .vp-wrap.vp-dark .vp-album.on .vp-album-cover { border-color: #d1582b; }
 
+        .vp-local-row { display: flex; align-items: center; gap: 8px; padding: 6px 0 4px; flex: none; }
+        .vp-local-label { font-size: 12.5px; opacity: .82; flex: none; }
+        .vp-local-input {
+          flex: 1 1 auto; min-width: 0; height: 26px; border-radius: 8px; padding: 0 10px;
+          font: inherit; font-size: 11.5px; color: inherit; background: transparent;
+          border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.14));
+        }
+        .vp-local-add {
+          flex: none; height: 26px; padding: 0 10px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 11.5px;
+          border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.14)); background: transparent; color: inherit;
+        }
+        .vp-local-add:hover { border-color: #d1582b; color: #d1582b; }
         .vp-folder-pop {
           position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; width: 300px;
           background: var(--dsw-alias-bg-layer-1, #fdfcf9); color: inherit;
@@ -2262,6 +2274,12 @@ window.__ModuleLoader__.load({
         .vp-qhead { display: flex; align-items: baseline; gap: 10px; }
         .vp-qhead-title { font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-style: italic; font-size: 15px; font-weight: 700; }
         .vp-qhead-count { font-size: 11.5px; opacity: .6; }
+        .vp-qtabs { display: flex; gap: 4px; margin-left: 6px; }
+        .vp-qtabs button {
+          height: 22px; padding: 0 9px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 11.5px;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); background: transparent; color: inherit; opacity: .7;
+        }
+        .vp-qtabs button.on { border-color: #d1582b; color: #d1582b; opacity: 1; }
         .vp-qhead-grow { flex: 1 1 auto; }
         .vp-qhead-idx { font-family: Georgia, serif; font-style: italic; font-size: 12px; opacity: .6; }
         .vp-qnav { display: flex; gap: 4px; }
@@ -2452,16 +2470,14 @@ window.__ModuleLoader__.load({
             <div class="vp-albums-head">
               <span class="vp-sec-title">专辑</span>
               <span class="vp-sec-no">04</span>
-              <button class="vp-album-link" data-local-add type="button">本地文件夹 +</button>
+
             </div>
-            <div class="vp-folder-pop">
-              <div class="vp-folder-row">
-                <input type="text" placeholder="D:\\音乐\\专辑文件夹" />
-                <button class="vp-btn" data-folder-confirm type="button">添加</button>
-              </div>
-              <div class="vp-folder-list"></div>
-              <div class="vp-folder-hint">添加后自动扫描该目录下的音频（mp3/flac/m4a/ogg/opus/wav），按子文件夹分组为专辑。</div>
+            <div class="vp-local-row">
+              <span class="vp-local-label">文件夹</span>
+              <input class="vp-local-input" type="text" placeholder="D:\\音乐\\专辑文件夹" />
+              <button class="vp-local-add" type="button">添加</button>
             </div>
+            <div class="vp-folder-list"></div>
             <div class="vp-album-grid"></div>
             <div class="vp-album-tracks"></div>
           </div>
@@ -2469,6 +2485,10 @@ window.__ModuleLoader__.load({
         <div class="vp-bottom">
           <div class="vp-qhead">
             <span class="vp-qhead-title">播放队列</span>
+            <span class="vp-qtabs">
+              <button type="button" data-qtab="local">插件队列</button>
+              <button type="button" data-qtab="panel">音乐台队列</button>
+            </span>
             <span class="vp-qhead-count"></span>
             <span class="vp-qhead-grow"></span>
             <span class="vp-qhead-idx">0 / 0</span>
@@ -2866,6 +2886,60 @@ window.__ModuleLoader__.load({
         return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
       };
 
+      let activeQueue = 'panel';
+      const qtabs = [...wrap.querySelectorAll('[data-qtab]')];
+      const panelQueue = { tracks: [], index: -1 };
+
+      const renderQueueList = () => {
+        const isLocal = activeQueue === 'local';
+        const tracks = isLocal ? localQueue : panelQueue.tracks;
+        const index = isLocal ? localIndex : panelQueue.index;
+        qtabs.forEach((b) => b.classList.toggle('on', b.dataset.qtab === activeQueue));
+        qcount.textContent = (tracks ? tracks.length : 0) + ' 首';
+        qidx.textContent = (index >= 0 ? index + 1 : 0) + ' / ' + (tracks ? tracks.length : 0);
+        qlist.textContent = '';
+        (tracks || []).forEach((track, i) => {
+          const card = document.createElement('div');
+          card.className = 'vp-qcard' + (i === index ? ' on' : '');
+          const cover = document.createElement('div');
+          cover.className = 'vp-qcover';
+          const coverSrc = isLocal ? (track && track.cover ? track.cover : '') : (track && track.coverUrl ? track.coverUrl : '');
+          if (coverSrc) cover.style.backgroundImage = 'url("' + coverSrc + '")';
+          const text = document.createElement('div');
+          text.className = 'vp-qtext';
+          const name = document.createElement('div');
+          name.className = 'vp-qname';
+          name.textContent = (track && (track.title || track.path)) || '未知曲目';
+          const artist = document.createElement('div');
+          artist.className = 'vp-qartist';
+          artist.textContent = (track && track.artist) || '';
+          text.append(name, artist);
+          const dur = document.createElement('div');
+          dur.className = 'vp-qdur';
+          dur.textContent = fmtDur(track && track.durationSec);
+          card.append(cover, text);
+          if (i === index) {
+            const eq = document.createElement('span');
+            eq.className = 'vp-eq';
+            eq.innerHTML = '<i></i><i></i><i></i>';
+            card.append(eq);
+          }
+          card.append(dur);
+          card.addEventListener('click', () => {
+            if (isLocal) playLocal(localQueue, i);
+            else switchTo(i);
+          });
+          qlist.append(card);
+        });
+      };
+
+      qtabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeQueue = btn.dataset.qtab === 'local' ? 'local' : 'panel';
+          renderQueueList();
+        });
+      });
+
       const loadQueue = async () => {
         try {
           const res = await fetch('/music/state', { cache: 'no-store' });
@@ -2873,44 +2947,13 @@ window.__ModuleLoader__.load({
           const state = json && json.state ? json.state : null;
           const queue = state && Array.isArray(state.queue) ? state.queue : [];
           const index = state && Number.isFinite(state.index) ? state.index : -1;
-          queueTracks = queue;
-          queueIndex = index;
+          panelQueue.tracks = queue;
+          panelQueue.index = index;
           void loadLyricFor(queue[index]);
           const sig = queue.map((t) => (t && (t.title || t.path || '')) + '|' + (t && t.artist ? t.artist : '')).join('~') + '#' + index;
           if (sig === queueSig) return;
           queueSig = sig;
-          qcount.textContent = queue.length + ' 首';
-          qidx.textContent = (index >= 0 ? index + 1 : 0) + ' / ' + queue.length;
-          qlist.textContent = '';
-          queue.forEach((track, i) => {
-            const card = document.createElement('div');
-            card.className = 'vp-qcard' + (i === index ? ' on' : '');
-            const cover = document.createElement('div');
-            cover.className = 'vp-qcover';
-            if (track && track.coverUrl) cover.style.backgroundImage = 'url("' + track.coverUrl + '")';
-            const text = document.createElement('div');
-            text.className = 'vp-qtext';
-            const name = document.createElement('div');
-            name.className = 'vp-qname';
-            name.textContent = (track && (track.title || track.path)) || '未知曲目';
-            const artist = document.createElement('div');
-            artist.className = 'vp-qartist';
-            artist.textContent = (track && track.artist) || '';
-            text.append(name, artist);
-            const dur = document.createElement('div');
-            dur.className = 'vp-qdur';
-            dur.textContent = fmtDur(track && track.durationSec);
-            card.append(cover, text);
-            if (i === index) {
-              const eq = document.createElement('span');
-              eq.className = 'vp-eq';
-              eq.innerHTML = '<i></i><i></i><i></i>';
-              card.append(eq);
-            }
-            card.append(dur);
-            card.addEventListener('click', () => switchTo(i));
-            qlist.append(card);
-          });
+          if (activeQueue === 'panel') renderQueueList();
         } catch { /* panel offline */ }
       };
 
@@ -3107,11 +3150,9 @@ window.__ModuleLoader__.load({
         } catch { /* library unavailable */ }
       };
 
-      const folderPop = wrap.querySelector('.vp-folder-pop');
-      const folderInput = folderPop ? folderPop.querySelector('input') : null;
+      const folderInput = wrap.querySelector('.vp-local-input');
       const folderList = wrap.querySelector('.vp-folder-list');
-      const localAddBtn = wrap.querySelector('[data-local-add]');
-      const folderConfirm = wrap.querySelector('[data-folder-confirm]');
+      const localAddBtn = wrap.querySelector('.vp-local-add');
       const localAudio = new Audio();
       localAudio.preload = 'metadata';
       localAudio.style.display = 'none';
@@ -3148,6 +3189,8 @@ window.__ModuleLoader__.load({
         localAudio.play().catch(() => {});
         pausePanelAudio();
         setLocalMetadata(track);
+        activeQueue = 'local';
+        renderQueueList();
         refresh();
       };
 
@@ -3158,7 +3201,11 @@ window.__ModuleLoader__.load({
       document.addEventListener('play', (ev) => {
         const el = ev.target;
         if (!(el instanceof HTMLAudioElement) || el === localAudio) return;
-        if (/\/music\/stream/.test(el.currentSrc || el.src || '') && !localAudio.paused) localAudio.pause();
+        if (/\/music\/stream/.test(el.currentSrc || el.src || '')) {
+          if (!localAudio.paused) localAudio.pause();
+          activeQueue = 'panel';
+          renderQueueList();
+        }
       }, true);
 
       window.__dshVinylLocal = { audio: localAudio, play: playLocal, isActive: () => !localAudio.paused };
@@ -3205,19 +3252,19 @@ window.__ModuleLoader__.load({
         } catch { /* ignore */ }
       };
 
-      if (localAddBtn && folderPop) {
-        localAddBtn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          folderPop.classList.toggle('open');
-        });
-        folderPop.addEventListener('click', (ev) => ev.stopPropagation());
-      }
-      if (folderConfirm) {
-        folderConfirm.addEventListener('click', () => {
+      if (localAddBtn) {
+        localAddBtn.addEventListener('click', () => {
           const value = (folderInput && folderInput.value ? folderInput.value : '').trim();
           if (!value) return;
           if (folderInput) folderInput.value = '';
           void postFolder('add', value);
+        });
+      }
+      if (folderInput) {
+        folderInput.addEventListener('keydown', (ev) => {
+          if (ev.key !== 'Enter') return;
+          ev.preventDefault();
+          localAddBtn && localAddBtn.click();
         });
       }
 
