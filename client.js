@@ -2990,6 +2990,13 @@ window.__ModuleLoader__.load({
       let queueIndex = -1;
 
       const switchTo = async (index) => {
+        localOwns = false;
+        if (!localAudio.paused) localAudio.pause();
+        document.querySelectorAll('audio').forEach((audio) => {
+          if (/\/music\/stream/.test(audio.currentSrc || audio.src || '')) {
+            try { audio.muted = false; } catch { /* ignore */ }
+          }
+        });
         const p = vinylPlayer();
         try {
           if (p && typeof p.getSnapshot === 'function' && typeof p.select === 'function') {
@@ -3439,6 +3446,7 @@ window.__ModuleLoader__.load({
       wrap.append(localAudio);
       let localQueue = [];
       let localIndex = 0;
+      let localOwns = false;
       let albumSource = 'panel';
       let localFolders = [];
 
@@ -3467,7 +3475,15 @@ window.__ModuleLoader__.load({
         const track = localQueue[localIndex];
         localAudio.src = '/vinyl-widget/local/audio?path=' + encodeURIComponent(track.path);
         localAudio.play().catch(() => {});
+        localOwns = true;
+        const p = vinylPlayer();
+        if (p && typeof p.pause === 'function') { try { p.pause(); } catch { /* ignore */ } }
         pausePanelAudio();
+        document.querySelectorAll('audio').forEach((audio) => {
+          if (/\/music\/stream/.test(audio.currentSrc || audio.src || '')) {
+            try { audio.muted = true; } catch { /* ignore */ }
+          }
+        });
         setLocalMetadata(track);
         renderQueueList();
         refresh();
@@ -3489,6 +3505,13 @@ window.__ModuleLoader__.load({
         if (/\/music\/stream/.test(el.currentSrc || el.src || '')) {
           if (!settings.link) {
             try { el.pause(); } catch { /* ignore */ }
+            const p = vinylPlayer();
+            if (p && typeof p.pause === 'function') { try { p.pause(); } catch { /* ignore */ } }
+            return;
+          }
+          if (localOwns && !localAudio.paused) {
+            try { el.pause(); } catch { /* ignore */ }
+            try { el.muted = true; } catch { /* ignore */ }
             const p = vinylPlayer();
             if (p && typeof p.pause === 'function') { try { p.pause(); } catch { /* ignore */ } }
             return;
