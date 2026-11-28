@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync, mkdirSync, statSync, createReadStream, readdirSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
-import { addLocalFolder, registerLocalLibrary, removeLocalAlbum } from './local-library.js';
+import { addLocalAlbum, addLocalFolder, registerLocalLibrary, registerRoot, removeLocalAlbum } from './local-library.js';
 import { importFromCache, listCacheSongs, resolveMusicPaths } from './cache-import.js';
 import { fileURLToPath } from 'node:url';
 
@@ -195,7 +195,10 @@ export function apply(ctx) {
         coverDataUrl: body && body.coverDataUrl,
       });
       if (result && result.target && result.imported > 0) {
-        try { addLocalFolder(result.target); } catch { /* ignore */ }
+        try {
+          registerRoot(result.target);
+          for (const dir of Array.isArray(result.albumDirs) ? result.albumDirs : []) addLocalAlbum(dir);
+        } catch { /* ignore */ }
       }
       sendJson(res, 200, result);
     } catch (error) {

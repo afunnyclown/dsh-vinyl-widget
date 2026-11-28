@@ -3832,10 +3832,10 @@ window.__ModuleLoader__.load({
           const del = document.createElement('span');
           del.className = 'vp-album-x';
           del.textContent = '×';
-          del.title = '删除专辑';
+          del.title = '从列表移除';
           del.addEventListener('click', async (ev) => {
             ev.stopPropagation();
-            const ok = window.confirm('删除专辑「' + album.name + '」？\n会删除该文件夹里的歌曲、封面和歌词，且不可恢复。');
+            const ok = window.confirm('从专辑列表移除「' + album.name + '」？\n只影响列表，不会删除磁盘文件；重新「添加」该文件夹可恢复。');
             if (!ok) return;
             try {
               const res = await fetch('/vinyl-widget/local/remove-album', {
@@ -3845,7 +3845,7 @@ window.__ModuleLoader__.load({
               });
               const json = await res.json();
               if (!json || !json.ok) { showPageNote('删除失败：' + ((json && json.error) || '未知错误')); return; }
-              showPageNote('已删除专辑：' + album.name);
+              showPageNote('已从列表移除：' + album.name);
               await loadFolders();
               await loadAlbums();
               renderQueueList();

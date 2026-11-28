@@ -497,5 +497,6 @@ export function importFromCache(options = {}) {
     cacheDir,
     inPlace: sameRoot,
     mode,
+    albumDirs: [...writtenGroups.keys()],
   };
 }

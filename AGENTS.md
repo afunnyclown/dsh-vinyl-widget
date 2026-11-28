@@ -76,7 +76,7 @@ docs/                  credits、设计说明
 | `GET /vinyl-widget/local/lyrics?path=` | 同名 .lrc → 内嵌歌词 |
 | `GET /vinyl-widget/local/audio?path=` | 音频流（Range，可拖动进度） |
 | `GET /vinyl-widget/default-cover.jpg` | 默认封面 |
-| `POST /vinyl-widget/local/remove-album` | 删除专辑文件夹（仅配置目录内的子目录，根目录受保护） |
+| `POST /vinyl-widget/local/remove-album` | 从专辑列表移除（不删磁盘；专辑列表存于 config.json 的 `albums`） |
 | `POST /vinyl-widget/local/import-cache` | 从音乐台缓存导入（body: `{ targetDir?, seen }`） |
 
 ### Client 结构
@@ -116,7 +116,7 @@ D:\音乐库\
 | 歌词查找顺序 | ① 同名 `.lrc`（其次 `.LRC` / `.txt`）② 内嵌歌词（ID3 USLT / FLAC LYRICS / M4A ©lyr） |
 | 曲目排序 | 文件名自然排序（`01 -` 前缀最稳） |
 | 扫描范围 | 递归子目录，最多 8 层、5000 个文件；目录变更后全量重扫 |
-| 配置位置 | `~/.dsh/vinyl-widget/config.json` 的 `folders` 数组 |
+| 配置位置 | `~/.dsh/vinyl-widget/config.json`：`folders` 根目录 + `albums` 显式专辑列表（手动导入） |
 | 路径安全 | 只允许访问 `folders` 内的文件，越权返回 403 |
 
 > **缓存目录只是中间产物**：`audio/`、`cover/`、`exports/`、`lyrics/` 都可删除；导入后的歌曲文件夹（音频+封面+.lrc）已自包含。重复导入会为缺歌词的旧歌补写 .lrc。
