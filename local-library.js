@@ -1,0 +1,252 @@
+/**
+ * dsh-vinyl-widget — 独立本地音源（宿主半区）
+ *
+ * 扫描用户配置的专辑文件夹，读取标签/封面，并提供支持 Range 的音频流，
+ * 让插件不依赖音乐台也能播放本地音乐。
+ *
+ * 配置：~/.dsh/vinyl-widget/config.json  { folders: string[] }
+ */
+import { createReadStream, readdirSync, statSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { extname, join, resolve, sep } from 'node:path';
+import { homedir } from 'node:os';
+import { parseFile } from 'music-metadata';
+
+const AUDIO_EXT = new Set(['.mp3', '.flac', '.m4a', '.ogg', '.opus', '.wav', '.aac']);
+const CONFIG_DIR = join(homedir(), '.dsh', 'vinyl-widget');
+const CONFIG_FILE = join(CONFIG_DIR, 'config.json');
+const MAX_FILES = 5000;
+const MAX_DEPTH = 8;
+
+const MIME = {
+  '.mp3': 'audio/mpeg', '.flac': 'audio/flac', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg',
+  '.opus': 'audio/ogg', '.wav': 'audio/wav', '.aac': 'audio/aac',
+};
+
+let config = { folders: [] };
+let cache = new Map();       // path -> { stamp, track }
+let scanCache = null;        // { stamp, tracks }
+let coverCache = new Map();  // path -> { mime, data }
+
+function loadConfig() {
+  try {
+    const raw = JSON.parse(readFileSync(CONFIG_FILE, 'utf8'));
+    config = { folders: Array.isArray(raw.folders) ? raw.folders.filter((f) => typeof f === 'string' && f) : [] };
+  } catch {
+    config = { folders: [] };
+  }
+}
+function saveConfig() {
+  try {
+    mkdirSync(CONFIG_DIR, { recursive: true });
+    writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), 'utf8');
+  } catch { /* ignore */ }
+}
+loadConfig();
+
+function underFolders(p) {
+  const abs = resolve(p);
+  return config.folders.some((folder) => {
+    const base = resolve(folder);
+    return abs === base || abs.startsWith(base + sep);
+  });
+}
+
+function walkFiles(folder) {
+  const out = [];
+  const stack = [{ dir: resolve(folder), depth: 0 }];
+  while (stack.length && out.length < MAX_FILES) {
+    const { dir, depth } = stack.pop();
+    let entries;
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+    for (const entry of entries) {
+      if (entry.name.startsWith('.')) continue;
+      const abs = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (depth < MAX_DEPTH) stack.push({ dir: abs, depth: depth + 1 });
+      } else if (entry.isFile() && AUDIO_EXT.has(extname(entry.name).toLowerCase())) {
+        out.push(abs);
+        if (out.length >= MAX_FILES) break;
+      }
+    }
+  }
+  return out;
+}
+
+async function readTrack(file) {
+  let stamp;
+  try {
+    const stat = statSync(file);
+    stamp = `${stat.size}:${stat.mtimeMs}`;
+  } catch { return null; }
+  const hit = cache.get(file);
+  if (hit && hit.stamp === stamp) return hit.track;
+  let common = {};
+  let format = {};
+  try {
+    const meta = await parseFile(file, { duration: true, skipCovers: false });
+    common = meta.common || {};
+    format = meta.format || {};
+  } catch { /* unreadable tags: fall back to filename */ }
+  const name = file.split(/[\\/]/).pop() || '';
+  const track = {
+    path: file,
+    title: common.title || name.replace(/\.[^.]+$/, ''),
+    artist: common.artist || '',
+    album: common.album || '',
+    durationSec: Number(format.duration) || 0,
+    hasCover: Boolean(common.picture && common.picture.length),
+    dir: file.slice(0, file.length - name.length).replace(/[\\/]+$/, ''),
+  };
+  cache.set(file, { stamp, track });
+  return track;
+}
+
+async function scanAll() {
+  const stamp = config.folders.map((f) => {
+    try { const s = statSync(f); return `${f}:${s.mtimeMs}`; } catch { return `${f}:missing`; }
+  }).join('|');
+  if (scanCache && scanCache.stamp === stamp) return scanCache.tracks;
+  const files = [];
+  for (const folder of config.folders) files.push(...walkFiles(folder));
+  const tracks = [];
+  for (const file of files) {
+    const track = await readTrack(file);
+    if (track) tracks.push(track);
+  }
+  scanCache = { stamp, tracks };
+  return tracks;
+}
+
+function sendJson(res, code, body) {
+  const text = JSON.stringify(body);
+  res.writeHead(code, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-length': Buffer.byteLength(text),
+  });
+  res.end(text);
+}
+
+function readBody(req) {
+  return new Promise((resolvePromise, reject) => {
+    let raw = '';
+    req.on('data', (chunk) => { raw += chunk; if (raw.length > 1e6) reject(new Error('too large')); });
+    req.on('end', () => {
+      try { resolvePromise(raw ? JSON.parse(raw) : {}); } catch (error) { reject(error); }
+    });
+    req.on('error', reject);
+  });
+}
+
+export function registerLocalLibrary(register, prefix) {
+  register(`${prefix}/local/folders`, async (req, res) => {
+    if (req.method === 'POST') {
+      let body;
+      try { body = await readBody(req); } catch { sendJson(res, 400, { ok: false, error: 'BAD_JSON' }); return; }
+      const action = body && body.action;
+      const folder = String((body && body.folder) || '').trim();
+      if (action === 'add') {
+        if (!folder) { sendJson(res, 400, { ok: false, error: '缺少文件夹路径' }); return; }
+        const abs = resolve(folder);
+        try { if (!statSync(abs).isDirectory()) throw new Error('not a folder'); } catch {
+          sendJson(res, 400, { ok: false, error: '这个路径不是文件夹，或不存在' });
+          return;
+        }
+        if (!config.folders.includes(abs)) config.folders.push(abs);
+        saveConfig();
+        cache.clear();
+        scanCache = null;
+      } else if (action === 'remove') {
+        config.folders = config.folders.filter((f) => resolve(f) !== resolve(folder));
+        saveConfig();
+        cache.clear();
+        scanCache = null;
+      } else {
+        sendJson(res, 400, { ok: false, error: 'action 必须是 add 或 remove' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, folders: config.folders });
+      return;
+    }
+    sendJson(res, 200, { ok: true, folders: config.folders });
+  });
+
+  register(`${prefix}/local/library`, async (req, res) => {
+    const url = new URL(req.url || '/', 'http://localhost');
+    if (url.searchParams.get('refresh') === '1') { cache.clear(); scanCache = null; }
+    try {
+      const tracks = await scanAll();
+      sendJson(res, 200, { ok: true, folders: config.folders, total: tracks.length, tracks });
+    } catch (error) {
+      sendJson(res, 500, { ok: false, error: String(error && error.message ? error.message : error) });
+    }
+  });
+
+  register(`${prefix}/local/cover`, async (req, res) => {
+    const url = new URL(req.url || '/', 'http://localhost');
+    const target = String(url.searchParams.get('path') || '');
+    if (!target || !underFolders(target)) { sendJson(res, 403, { ok: false, error: '路径不在已配置的专辑目录内' }); return; }
+    let abs;
+    try { abs = resolve(target); statSync(abs); } catch { sendJson(res, 404, { ok: false, error: '文件不存在' }); return; }
+    const hit = coverCache.get(abs);
+    if (hit) {
+      res.writeHead(200, { 'content-type': hit.mime, 'content-length': hit.data.length, 'cache-control': 'public, max-age=86400' });
+      res.end(hit.data);
+      return;
+    }
+    try {
+      const meta = await parseFile(abs, { duration: false, skipCovers: false });
+      const pic = meta.common && Array.isArray(meta.common.picture) ? meta.common.picture[0] : null;
+      if (!pic) { sendJson(res, 404, { ok: false, error: '没有内嵌封面' }); return; }
+      const entry = { mime: pic.format || 'image/jpeg', data: Buffer.from(pic.data) };
+      coverCache.set(abs, entry);
+      res.writeHead(200, { 'content-type': entry.mime, 'content-length': entry.data.length, 'cache-control': 'public, max-age=86400' });
+      res.end(entry.data);
+    } catch {
+      sendJson(res, 500, { ok: false, error: '读取封面失败' });
+    }
+  });
+
+  register(`${prefix}/local/audio`, async (req, res) => {
+    const url = new URL(req.url || '/', 'http://localhost');
+    const target = String(url.searchParams.get('path') || '');
+    if (!target || !underFolders(target)) { sendJson(res, 403, { ok: false, error: '路径不在已配置的专辑目录内' }); return; }
+    let abs;
+    let size;
+    try {
+      abs = resolve(target);
+      size = statSync(abs).size;
+    } catch { sendJson(res, 404, { ok: false, error: '文件不存在' }); return; }
+    const ext = extname(abs).toLowerCase();
+    const type = MIME[ext] || 'application/octet-stream';
+    const range = req.headers.range;
+    if (typeof range === 'string' && /^bytes=/.test(range)) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      let start = match && match[1] ? Number(match[1]) : 0;
+      let end = match && match[2] ? Number(match[2]) : size - 1;
+      if (!Number.isFinite(start) || start < 0) start = 0;
+      if (!Number.isFinite(end) || end >= size) end = size - 1;
+      if (start > end) {
+        res.writeHead(416, { 'content-range': `bytes */${size}` });
+        res.end();
+        return;
+      }
+      res.writeHead(206, {
+        'content-type': type,
+        'content-length': end - start + 1,
+        'content-range': `bytes ${start}-${end}/${size}`,
+        'accept-ranges': 'bytes',
+        'cache-control': 'no-store',
+      });
+      createReadStream(abs, { start, end }).pipe(res);
+      return;
+    }
+    res.writeHead(200, {
+      'content-type': type,
+      'content-length': size,
+      'accept-ranges': 'bytes',
+      'cache-control': 'no-store',
+    });
+    createReadStream(abs).pipe(res);
+  });
+}

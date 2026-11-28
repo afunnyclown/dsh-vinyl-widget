@@ -50,5 +50,8 @@
   "homepage": "https://github.com/afunnyclown/dsh-vinyl-widget#readme",
   "bugs": {
     "url": "https://github.com/afunnyclown/dsh-vinyl-widget/issues"
+  },
+  "dependencies": {
+    "music-metadata": "^12.8.4"
   }
 }

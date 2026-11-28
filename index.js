@@ -9,6 +9,7 @@
 import { readFileSync, statSync, createReadStream, readdirSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
+import { registerLocalLibrary } from './local-library.js';
 import { fileURLToPath } from 'node:url';
 
 const NAME = 'dsh-vinyl-widget';
@@ -128,6 +129,8 @@ export function apply(ctx) {
     }
     sendJson(res, 200, { ok: false, version: null });
   });
+
+  registerLocalLibrary(register, PREFIX);
 
   register(`${PREFIX}/scan`, async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost');
