@@ -132,6 +132,17 @@ function exportedLyric(cacheDir, songName) {
   return '';
 }
 
+/** 已导入的歌曲如果缺 .lrc，用缓存/导出补一份（不重复复制音频）。 */
+function backfillLyric(existingFile, songName, cacheDir, musicDir, key) {
+  if (!existingFile || !existsSync(existingFile)) return false;
+  const ext = extname(existingFile);
+  const lrc = join(dirname(existingFile), basename(existingFile, ext) + '.lrc');
+  if (existsSync(lrc)) return false;
+  const text = exportedLyric(cacheDir, songName) || lyricText(musicDir, key);
+  if (!text) return false;
+  try { writeFileSync(lrc, text, 'utf8'); return true; } catch { return false; }
+}
+
 function findCover(cacheDir, provider, id) {
   const dir = join(cacheDir, 'cover', provider);
   for (const ext of COVER_EXTS) {
@@ -259,10 +270,16 @@ export function importFromCache(options = {}) {
 
     // ① 之前导入过同一个平台 id（文件仍存在才算数，删掉后允许重新导入）
     const previous = manifest.songs[songKey];
-    if (previous && previous.file && existsSync(previous.file)) { skipped += 1; duplicates += 1; continue; }
+    if (previous && previous.file && existsSync(previous.file)) {
+      if (backfillLyric(previous.file, songName, cacheDir, musicDir, row.key)) withLyrics += 1;
+      skipped += 1; duplicates += 1; continue;
+    }
     if (previous) delete manifest.songs[songKey];
     // ② 目标目录里已有同名歌曲（不同编号或不同平台）
-    if (existing.bySig.has(signature)) { skipped += 1; duplicates += 1; continue; }
+    if (existing.bySig.has(signature)) {
+      if (backfillLyric(existing.bySig.get(signature), songName, cacheDir, musicDir, row.key)) withLyrics += 1;
+      skipped += 1; duplicates += 1; continue;
+    }
     // ③ 与已有文件内容大小完全一致（跨平台同曲的兜底）
     try {
       const size = statSync(row.file).size;
