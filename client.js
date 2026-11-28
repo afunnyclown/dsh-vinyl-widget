@@ -2274,12 +2274,33 @@ window.__ModuleLoader__.load({
         .vp-qhead { display: flex; align-items: baseline; gap: 10px; }
         .vp-qhead-title { font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-style: italic; font-size: 15px; font-weight: 700; }
         .vp-qhead-count { font-size: 11.5px; opacity: .6; }
-        .vp-qtabs { display: flex; gap: 4px; margin-left: 6px; }
-        .vp-qtabs button {
-          height: 22px; padding: 0 9px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 11.5px;
-          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); background: transparent; color: inherit; opacity: .7;
+        .vp-qtabs {
+          display: inline-flex; gap: 2px; margin-left: 8px; padding: 2px; border-radius: 999px;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14));
+          background: color-mix(in srgb, var(--dsw-alias-text-1, #1c1a17) 4%, transparent);
         }
-        .vp-qtabs button.on { border-color: #d1582b; color: #d1582b; opacity: 1; }
+        .vp-qtabs button {
+          height: 24px; padding: 0 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 12px;
+          border: 0; background: transparent; color: inherit; opacity: .66;
+        }
+        .vp-qtabs button.on { background: #d1582b; color: #fff; opacity: 1; }
+        .vp-loop {
+          margin-left: auto; height: 24px; padding: 0 10px; border-radius: 999px; cursor: pointer;
+          font: inherit; font-size: 11.5px; color: inherit; background: transparent;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14));
+        }
+        .vp-loop:hover { border-color: #d1582b; color: #d1582b; }
+        .vp-qsublist { display: flex; flex-direction: column; gap: 2px; }
+        .vp-qrow-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .vp-qrow-label { flex: none; width: 56px; font-size: 11px; opacity: .6; }
+        .vp-qrow-cards { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; flex: 1 1 auto; min-width: 0; }
+        .vp-mini {
+          flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 8px;
+          border: 1px solid transparent; cursor: pointer; font-size: 11.5px; max-width: 220px;
+        }
+        .vp-mini:hover { background: color-mix(in srgb, var(--dsw-alias-text-1, #1c1a17) 5%, transparent); }
+        .vp-mini.on { border-color: #d1582b; background: color-mix(in srgb, #d1582b 10%, transparent); }
+        .vp-mini span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .vp-qhead-grow { flex: 1 1 auto; }
         .vp-qhead-idx { font-family: Georgia, serif; font-style: italic; font-size: 12px; opacity: .6; }
         .vp-qnav { display: flex; gap: 4px; }
@@ -2486,15 +2507,17 @@ window.__ModuleLoader__.load({
           <div class="vp-qhead">
             <span class="vp-qhead-title">播放队列</span>
             <span class="vp-qtabs">
-              <button type="button" data-qtab="local">插件队列</button>
-              <button type="button" data-qtab="panel">音乐台队列</button>
+              <button type="button" data-qtab="album">专辑</button>
+              <button type="button" data-qtab="panel">音乐台</button>
             </span>
+            <button class="vp-loop" type="button" data-loop>顺序</button>
             <span class="vp-qhead-count"></span>
             <span class="vp-qhead-grow"></span>
             <span class="vp-qhead-idx">0 / 0</span>
             <span class="vp-qnav"><button data-qnav="-1" title="上一段">‹</button><button data-qnav="1" title="下一段">›</button></span>
           </div>
           <div class="vp-qlist"></div>
+          <div class="vp-qsublist"></div>
 
         </div>`;
       root.append(wrap);
@@ -2886,25 +2909,86 @@ window.__ModuleLoader__.load({
         return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
       };
 
-      let activeQueue = 'panel';
+      let activeQueue = 'album';
       const qtabs = [...wrap.querySelectorAll('[data-qtab]')];
+      const qsublist = wrap.querySelector('.vp-qsublist');
       const panelQueue = { tracks: [], index: -1 };
+      const LOOP_LABEL = { order: '顺序', all: '列表循环', one: '单曲循环' };
+      let loopMode = 'order';
+      try { loopMode = localStorage.getItem('dsh-vinyl-widget:loopMode') || 'order'; } catch { /* ignore */ }
+      const loopBtn = wrap.querySelector('[data-loop]');
+      const applyLoop = (mode) => {
+        loopMode = LOOP_LABEL[mode] ? mode : 'order';
+        if (loopBtn) loopBtn.textContent = LOOP_LABEL[loopMode];
+        try { localStorage.setItem('dsh-vinyl-widget:loopMode', loopMode); } catch { /* ignore */ }
+        const p = vinylPlayer();
+        if (p && typeof p.setLoop === 'function') {
+          try { p.setLoop(loopMode === 'one' ? 'one' : loopMode === 'all' ? 'all' : 'none'); } catch { /* ignore */ }
+        }
+      };
+      if (loopBtn) {
+        loopBtn.addEventListener('click', () => {
+          applyLoop(loopMode === 'order' ? 'all' : loopMode === 'all' ? 'one' : 'order');
+        });
+      }
+      applyLoop(loopMode);
+
+      const renderMiniRow = (label, tracks, index, onPick) => {
+        const line = document.createElement('div');
+        line.className = 'vp-qrow-line';
+        const lab = document.createElement('span');
+        lab.className = 'vp-qrow-label';
+        lab.textContent = label;
+        const cards = document.createElement('div');
+        cards.className = 'vp-qrow-cards';
+        (tracks || []).forEach((track, i) => {
+          const mini = document.createElement('div');
+          mini.className = 'vp-mini' + (i === index ? ' on' : '');
+          const name = document.createElement('span');
+          name.textContent = (track && (track.title || track.path)) || '未知曲目';
+          mini.append(name);
+          mini.addEventListener('click', () => onPick(i));
+          cards.append(mini);
+        });
+        line.append(lab, cards);
+        return line;
+      };
 
       const renderQueueList = () => {
-        const isLocal = activeQueue === 'local';
-        const tracks = isLocal ? localQueue : panelQueue.tracks;
-        const index = isLocal ? localIndex : panelQueue.index;
         qtabs.forEach((b) => b.classList.toggle('on', b.dataset.qtab === activeQueue));
+        qlist.textContent = '';
+        qsublist.textContent = '';
+        if (activeQueue === 'album') {
+          qlist.style.display = 'none';
+          qsublist.style.display = 'flex';
+          qcount.textContent = (localQueue ? localQueue.length : 0) + ' 首';
+          qidx.textContent = (localIndex >= 0 ? localIndex + 1 : 0) + ' / ' + (localQueue ? localQueue.length : 0);
+          const album = albums.find((a) => a.key === selectedAlbum);
+          if (album) qsublist.append(renderMiniRow('专辑队列', album.tracks, -1, (i) => playLocal(album.tracks, i)));
+          const orderTracks = (localQueue && localQueue.length) ? localQueue : (album ? album.tracks : []);
+          if (orderTracks.length) {
+            qsublist.append(renderMiniRow('播放顺序', orderTracks, (localQueue && localQueue.length) ? localIndex : -1, (i) => playLocal(orderTracks, i)));
+          }
+          if (!album && !(localQueue && localQueue.length)) {
+            const empty = document.createElement('div');
+            empty.className = 'vp-album-empty';
+            empty.textContent = '先在右侧专辑栏选择一张专辑';
+            qsublist.append(empty);
+          }
+          return;
+        }
+        qlist.style.display = 'flex';
+        qsublist.style.display = 'none';
+        const tracks = panelQueue.tracks;
+        const index = panelQueue.index;
         qcount.textContent = (tracks ? tracks.length : 0) + ' 首';
         qidx.textContent = (index >= 0 ? index + 1 : 0) + ' / ' + (tracks ? tracks.length : 0);
-        qlist.textContent = '';
         (tracks || []).forEach((track, i) => {
           const card = document.createElement('div');
           card.className = 'vp-qcard' + (i === index ? ' on' : '');
           const cover = document.createElement('div');
           cover.className = 'vp-qcover';
-          const coverSrc = isLocal ? (track && track.cover ? track.cover : '') : (track && track.coverUrl ? track.coverUrl : '');
-          if (coverSrc) cover.style.backgroundImage = 'url("' + coverSrc + '")';
+          if (track && track.coverUrl) cover.style.backgroundImage = 'url("' + track.coverUrl + '")';
           const text = document.createElement('div');
           text.className = 'vp-qtext';
           const name = document.createElement('div');
@@ -2925,17 +3009,14 @@ window.__ModuleLoader__.load({
             card.append(eq);
           }
           card.append(dur);
-          card.addEventListener('click', () => {
-            if (isLocal) playLocal(localQueue, i);
-            else switchTo(i);
-          });
+          card.addEventListener('click', () => switchTo(i));
           qlist.append(card);
         });
       };
 
       qtabs.forEach((btn) => {
         btn.addEventListener('click', () => {
-          activeQueue = btn.dataset.qtab === 'local' ? 'local' : 'panel';
+          activeQueue = btn.dataset.qtab === 'album' ? 'album' : 'panel';
           renderQueueList();
         });
       });
@@ -3147,6 +3228,7 @@ window.__ModuleLoader__.load({
           selectedAlbum = saved;
           renderAlbums();
           renderTracks();
+          renderQueueList();
         } catch { /* library unavailable */ }
       };
 
@@ -3189,13 +3271,19 @@ window.__ModuleLoader__.load({
         localAudio.play().catch(() => {});
         pausePanelAudio();
         setLocalMetadata(track);
-        activeQueue = 'local';
+        activeQueue = 'album';
         renderQueueList();
         refresh();
       };
 
       localAudio.addEventListener('ended', () => {
-        if (localIndex + 1 < localQueue.length) playLocal(localQueue, localIndex + 1);
+        if (loopMode === 'one') {
+          localAudio.currentTime = 0;
+          localAudio.play().catch(() => {});
+          return;
+        }
+        if (localIndex + 1 < localQueue.length) { playLocal(localQueue, localIndex + 1); return; }
+        if (loopMode === 'all' && localQueue.length) playLocal(localQueue, 0);
       });
 
       document.addEventListener('play', (ev) => {
@@ -3240,6 +3328,7 @@ window.__ModuleLoader__.load({
           renderFolders();
           void loadFolders();
       void loadAlbums();
+      renderQueueList();
         } catch { /* ignore */ }
       };
 
