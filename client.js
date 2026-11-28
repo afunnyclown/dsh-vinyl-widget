@@ -2207,7 +2207,7 @@ window.__ModuleLoader__.load({
         .vp-music-status b { font-weight: 500; }
 
         /* bottom queue */
-        .vp-bottom { flex: none; margin-top: auto; display: flex; flex-direction: column; gap: 2px; padding-bottom: 2px; }
+        .vp-bottom { flex: none; margin-top: 8px; display: flex; flex-direction: column; gap: 2px; padding-bottom: 2px; }
         .vp-qhead { display: flex; align-items: baseline; gap: 10px; }
         .vp-qhead-title { font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-style: italic; font-size: 15px; font-weight: 700; }
         .vp-qhead-count { font-size: 11.5px; opacity: .6; }
