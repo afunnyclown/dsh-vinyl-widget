@@ -4475,7 +4475,7 @@ window.__ModuleLoader__.load({
 
       const importMenu = document.createElement('div');
       importMenu.className = 'vp-import-menu';
-      [['song', '逐首导入'], ['album', '按专辑导入'], ['manual', '手动创建专辑…']].forEach(([mode, text]) => {
+      [['song', '导入单曲（逐首）'], ['album', '按专辑导入'], ['manual', '手动创建专辑…']].forEach(([mode, text]) => {
         const item = document.createElement('button');
         item.type = 'button';
         item.textContent = text;
