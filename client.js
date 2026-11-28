@@ -2272,11 +2272,6 @@ window.__ModuleLoader__.load({
         .vp-panel-list .vp-qartist { font-size: 11px; }
         .vp-panel-list .vp-mini { max-width: 200px; }
         .vp-panel-count { font-size: 12px; opacity: .6; }
-        .vp-panel-clear {
-          height: 20px; padding: 0 8px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 11px;
-          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); background: transparent; color: inherit; opacity: .7;
-        }
-        .vp-panel-clear:hover { border-color: #d1582b; color: #d1582b; opacity: 1; }
         .vp-queue-restore {
           margin-left: 6px; height: 18px; padding: 0 6px; border-radius: 999px; cursor: pointer;
           font: inherit; font-size: 10.5px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14));
@@ -2284,12 +2279,13 @@ window.__ModuleLoader__.load({
         }
         .vp-queue-restore:hover { border-color: #d1582b; color: #d1582b; opacity: 1; }
         .vp-panel-card { position: relative; }
-        .vp-panel-card .vp-card-x {
-          position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%;
+        .vp-qcard .vp-card-x {
+          position: absolute; top: 4px; right: 4px; width: 16px; height: 16px; border-radius: 50%;
           border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.18)); background: var(--dsw-alias-bg-layer-1, #fdfcf9);
-          color: inherit; font-size: 12px; line-height: 1; cursor: pointer; display: none; align-items: center; justify-content: center;
+          color: inherit; font-size: 11px; line-height: 1; cursor: pointer; display: none; align-items: center; justify-content: center;
+          z-index: 2;
         }
-        .vp-panel-card:hover .vp-card-x { display: flex; }
+        .vp-qcard:hover .vp-card-x { display: flex; }
         .vp-panel-card.dragging { opacity: .45; }
         .vp-panel-card.drag-over { outline: 2px solid #d1582b; outline-offset: 1px; }
         .vp-panel-icon { color: #d1582b; font-size: 15px; margin-right: 2px; }
@@ -2553,7 +2549,14 @@ window.__ModuleLoader__.load({
         .vp-qrow-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
         .vp-qrow-label { flex: none; width: 56px; font-size: 12px; opacity: .65; }
         .vp-qrow-cards { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; flex: 1 1 auto; min-width: 0; }
-        .vp-qrow-cards .vp-qcard { width: 228px; padding: 5px 8px; position: relative; }
+        .vp-qrow-cards .vp-qcard, .vp-panel-list .vp-qcard {
+          width: 228px; padding: 5px 8px; position: relative;
+          display: flex; align-items: center; gap: 8px;
+        }
+        .vp-qrow-cards .vp-qcover, .vp-panel-list .vp-qcover { width: 44px; height: 44px; flex: none; }
+        .vp-qrow-cards .vp-qname, .vp-panel-list .vp-qname { font-size: 13px; }
+        .vp-qrow-cards .vp-qartist, .vp-panel-list .vp-qartist { font-size: 11px; }
+        .vp-qrow-cards .vp-qdur, .vp-panel-list .vp-qdur { font-size: 12px; margin-left: auto; }
         .vp-qrow-cards .vp-qcover { width: 44px; height: 44px; }
         .vp-qrow-cards .vp-qname { font-size: 13px; }
         .vp-qrow-cards .vp-qartist { font-size: 11px; }
@@ -2802,7 +2805,6 @@ window.__ModuleLoader__.load({
               <span class="vp-panel-icon">♪</span><span class="vp-qhead-title">音乐台</span>
               <span class="vp-panel-count">0 首</span>
               <span class="vp-qhead-grow"></span>
-              <button class="vp-panel-clear" type="button" title="清空音乐台队列">清空</button>
               <span class="vp-panel-idx">0 / 0</span>
             </div>
             <div class="vp-panel-list"></div>
@@ -3329,8 +3331,6 @@ window.__ModuleLoader__.load({
           void loadQueue();
         });
       }
-      const clearBtn = wrap.querySelector('.vp-panel-clear');
-      if (clearBtn) clearBtn.addEventListener('click', () => { void clearPanelQueue(); });
       syncSettingsUI();
 
       const renderMiniRow = (label, tracks, index, onPick) => {
@@ -3382,22 +3382,6 @@ window.__ModuleLoader__.load({
         return line;
       };
 
-      const clearPanelQueue = async () => {
-        const p = vinylPlayer();
-        if (p && typeof p.clearQueue === 'function') {
-          try { p.clearQueue(); } catch { /* ignore */ }
-        } else {
-          const inPanel = (node) => node.closest('[class*="mp-"]') !== null;
-          const btn = deepCollect('button, [role="button"]').find((b) => inPanel(b)
-            && /清空(播放)?队列/.test((b.getAttribute('title') || '') + (b.getAttribute('aria-label') || '') + (b.textContent || '')));
-          if (btn) { try { btn.click(); } catch { /* ignore */ } }
-        }
-        await new Promise((resolve) => setTimeout(resolve, 250));
-        await loadQueue();
-        renderPanelList();
-        showPageNote('已清空音乐台队列');
-      };
-
       let panelDragFrom = -1;
       const renderPanelList = () => {
         if (!panelList) return;
@@ -3444,7 +3428,7 @@ window.__ModuleLoader__.load({
           const removeBtn = document.createElement('button');
           removeBtn.type = 'button';
           removeBtn.className = 'vp-card-x';
-          removeBtn.title = '从队列移除';
+          removeBtn.title = '移出队列';
           removeBtn.textContent = '×';
           removeBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
@@ -3609,7 +3593,7 @@ window.__ModuleLoader__.load({
           const removeBtn = document.createElement('button');
           removeBtn.type = 'button';
           removeBtn.className = 'vp-card-x';
-          removeBtn.title = '移出专辑队列（不删除文件）';
+          removeBtn.title = '移出队列';
           removeBtn.textContent = '×';
           removeBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
