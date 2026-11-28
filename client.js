@@ -753,7 +753,7 @@ window.__ModuleLoader__.load({
       function findAudio() {
         const list = [...document.querySelectorAll('audio')];
         if (!list.length) return null;
-        return list.find((a) => /\/music\/stream/.test(a.currentSrc || a.src || ''))
+        return list.find((a) => /\/music\/stream|\/vinyl-widget\/local\/audio/.test(a.currentSrc || a.src || ''))
           || list.find((a) => !a.paused)
           || list[0];
       }
@@ -1048,6 +1048,9 @@ window.__ModuleLoader__.load({
       }
 
       function toggle() {
+        const localNow = [...document.querySelectorAll('audio')]
+          .find((audio) => /\/vinyl-widget\/local\/audio/.test(audio.currentSrc || audio.src || '') && !audio.paused);
+        if (localNow) { localNow.pause(); setTimeout(paint, 60); return; }
         try {
           const p = window.__dshMusicPlayer;
           if (p && typeof p.toggle === 'function') { p.toggle(); setTimeout(paint, 60); return; }
@@ -2095,6 +2098,25 @@ window.__ModuleLoader__.load({
         .vp-track-time { flex: none; font-size: 11px; opacity: .55; font-variant-numeric: tabular-nums; }
         .vp-album-empty { padding: 18px 8px; text-align: center; font-size: 12px; opacity: .6; line-height: 1.6; }
         .vp-wrap.vp-dark .vp-album.on .vp-album-cover { border-color: #d1582b; }
+
+        .vp-folder-pop {
+          position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; width: 300px;
+          background: var(--dsw-alias-bg-layer-1, #fdfcf9); color: inherit;
+          border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 12px;
+          padding: 10px 12px; box-shadow: 0 16px 40px rgba(0,0,0,.18); display: none;
+        }
+        .vp-folder-pop.open { display: block; }
+        .vp-wrap.vp-dark .vp-folder-pop { background: #1e1b17; border-color: rgba(255,255,255,.14); box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+        .vp-folder-row { display: flex; gap: 6px; }
+        .vp-folder-row input {
+          flex: 1 1 auto; min-width: 0; height: 26px; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 11.5px;
+          border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.14)); background: transparent; color: inherit;
+        }
+        .vp-folder-list { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow: auto; }
+        .vp-folder-item { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
+        .vp-folder-item span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+        .vp-folder-item button { border: 0; background: transparent; color: #d1582b; cursor: pointer; font-size: 12px; }
+        .vp-folder-hint { margin-top: 6px; font-size: 10.5px; opacity: .55; line-height: 1.5; }
         .vp-splitter {
           flex: none; width: 10px; cursor: col-resize; position: relative; align-self: stretch;
         }
@@ -2430,7 +2452,15 @@ window.__ModuleLoader__.load({
             <div class="vp-albums-head">
               <span class="vp-sec-title">专辑</span>
               <span class="vp-sec-no">04</span>
-              <button class="vp-album-link" data-lib-settings type="button">音乐目录 →</button>
+              <button class="vp-album-link" data-local-add type="button">本地文件夹 +</button>
+            </div>
+            <div class="vp-folder-pop">
+              <div class="vp-folder-row">
+                <input type="text" placeholder="D:\\音乐\\专辑文件夹" />
+                <button class="vp-btn" data-folder-confirm type="button">添加</button>
+              </div>
+              <div class="vp-folder-list"></div>
+              <div class="vp-folder-hint">添加后自动扫描该目录下的音频（mp3/flac/m4a/ogg/opus/wav），按子文件夹分组为专辑。</div>
             </div>
             <div class="vp-album-grid"></div>
             <div class="vp-album-tracks"></div>
@@ -2903,6 +2933,7 @@ window.__ModuleLoader__.load({
       const dirOf = (p) => String(p || '').replace(/[\\/][^\\/]+$/, '').replace(/\\/g, '/');
       const baseOf = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
       const playTracks = (tracks, index) => {
+        if (albumSource === 'local') { playLocal(tracks, index || 0); return true; }
         const p = vinylPlayer();
         if (!p || typeof p.playList !== 'function') return false;
         try { p.playList(tracks, index || 0); return true; } catch { return false; }
@@ -3018,9 +3049,26 @@ window.__ModuleLoader__.load({
 
       const loadAlbums = async () => {
         try {
-          const res = await fetch('/music/library', { cache: 'no-store' });
-          const json = await res.json();
-          const list = (json && (json.tracks || (json.result && json.result.tracks))) || [];
+          const filesRes = await fetch('/vinyl-widget/local/folders', { cache: 'no-store' });
+          const filesJson = await filesRes.json();
+          localFolders = (filesJson && filesJson.folders) || [];
+          renderFolders();
+          let list = [];
+          albumSource = 'panel';
+          if (localFolders.length) {
+            try {
+              const localRes = await fetch('/vinyl-widget/local/library', { cache: 'no-store' });
+              const localJson = await localRes.json();
+              list = (localJson && localJson.tracks) || [];
+              if (list.length) albumSource = 'local';
+            } catch { /* fall back */ }
+          }
+          if (!list.length) {
+            const res = await fetch('/music/library', { cache: 'no-store' });
+            const json = await res.json();
+            list = (json && (json.tracks || (json.result && json.result.tracks))) || [];
+            albumSource = 'panel';
+          }
           const map = new Map();
           for (const track of list) {
             if (!track || !track.path) continue;
@@ -3030,7 +3078,7 @@ window.__ModuleLoader__.load({
               map.set(dir, {
                 key: dir,
                 name: baseOf(dir) || '未命名专辑',
-                cover: '/music/cover?path=' + encodeURIComponent(track.path),
+                cover: (albumSource === 'local' ? '/vinyl-widget/local/cover?path=' : '/music/cover?path=') + encodeURIComponent(track.path),
                 tracks: [],
               });
             }
@@ -3059,6 +3107,120 @@ window.__ModuleLoader__.load({
         } catch { /* library unavailable */ }
       };
 
+      const folderPop = wrap.querySelector('.vp-folder-pop');
+      const folderInput = folderPop ? folderPop.querySelector('input') : null;
+      const folderList = wrap.querySelector('.vp-folder-list');
+      const localAddBtn = wrap.querySelector('[data-local-add]');
+      const folderConfirm = wrap.querySelector('[data-folder-confirm]');
+      const localAudio = new Audio();
+      localAudio.preload = 'metadata';
+      localAudio.style.display = 'none';
+      wrap.append(localAudio);
+      let localQueue = [];
+      let localIndex = 0;
+      let albumSource = 'panel';
+      let localFolders = [];
+
+      const pausePanelAudio = () => {
+        document.querySelectorAll('audio').forEach((audio) => {
+          if (audio !== localAudio && /\/music\/stream/.test(audio.currentSrc || audio.src || '') && !audio.paused) audio.pause();
+        });
+      };
+
+      const setLocalMetadata = (track) => {
+        try {
+          const art = '/vinyl-widget/local/cover?path=' + encodeURIComponent(track.path);
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: track.title || '',
+            artist: track.artist || '',
+            album: track.album || '',
+            artwork: [{ src: art, sizes: '512x512', type: 'image/jpeg' }],
+          });
+        } catch { /* ignore */ }
+      };
+
+      const playLocal = (tracks, index) => {
+        if (!tracks || !tracks.length) return;
+        localQueue = tracks;
+        localIndex = Math.max(0, Math.min(Number(index) || 0, tracks.length - 1));
+        const track = localQueue[localIndex];
+        localAudio.src = '/vinyl-widget/local/audio?path=' + encodeURIComponent(track.path);
+        localAudio.play().catch(() => {});
+        pausePanelAudio();
+        setLocalMetadata(track);
+        refresh();
+      };
+
+      localAudio.addEventListener('ended', () => {
+        if (localIndex + 1 < localQueue.length) playLocal(localQueue, localIndex + 1);
+      });
+
+      document.addEventListener('play', (ev) => {
+        const el = ev.target;
+        if (!(el instanceof HTMLAudioElement) || el === localAudio) return;
+        if (/\/music\/stream/.test(el.currentSrc || el.src || '') && !localAudio.paused) localAudio.pause();
+      }, true);
+
+      window.__dshVinylLocal = { audio: localAudio, play: playLocal, isActive: () => !localAudio.paused };
+
+      const renderFolders = () => {
+        if (!folderList) return;
+        folderList.textContent = '';
+        localFolders.forEach((folder) => {
+          const row = document.createElement('div');
+          row.className = 'vp-folder-item';
+          const name = document.createElement('span');
+          name.textContent = folder;
+          name.title = folder;
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.textContent = '移除';
+          del.addEventListener('click', () => { void postFolder('remove', folder); });
+          row.append(name, del);
+          folderList.append(row);
+        });
+      };
+
+      const postFolder = async (action, folder) => {
+        try {
+          const res = await fetch('/vinyl-widget/local/folders', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action, folder }),
+          });
+          const json = await res.json();
+          localFolders = (json && json.folders) || [];
+          renderFolders();
+          void loadFolders();
+      void loadAlbums();
+        } catch { /* ignore */ }
+      };
+
+      const loadFolders = async () => {
+        try {
+          const res = await fetch('/vinyl-widget/local/folders', { cache: 'no-store' });
+          const json = await res.json();
+          localFolders = (json && json.folders) || [];
+          renderFolders();
+        } catch { /* ignore */ }
+      };
+
+      if (localAddBtn && folderPop) {
+        localAddBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          folderPop.classList.toggle('open');
+        });
+        folderPop.addEventListener('click', (ev) => ev.stopPropagation());
+      }
+      if (folderConfirm) {
+        folderConfirm.addEventListener('click', () => {
+          const value = (folderInput && folderInput.value ? folderInput.value : '').trim();
+          if (!value) return;
+          if (folderInput) folderInput.value = '';
+          void postFolder('add', value);
+        });
+      }
+
       if (albumLink) {
         albumLink.addEventListener('click', () => {
           const inPanel = (node) => node.closest('[class*="mp-"]') !== null;
@@ -3077,6 +3239,7 @@ window.__ModuleLoader__.load({
           if (p && typeof p.getSnapshot === 'function') playing = Boolean(p.getSnapshot().playing);
         } catch { /* ignore */ }
         if (!p) { const audio = panelAudio(); playing = Boolean(audio && !audio.paused); }
+        if (!localAudio.paused) playing = true;
         disc.classList.toggle('spin', playing);
         arm.classList.toggle('lift', !playing);
         syncPlayLabel(playing);
