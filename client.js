@@ -2105,6 +2105,10 @@ window.__ModuleLoader__.load({
         .vp-panel-list { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
         .vp-panel-list .vp-mini { max-width: 200px; }
         .vp-panel-count { font-size: 11.5px; opacity: .6; }
+        .vp-panel-icon { color: #d1582b; font-size: 13px; margin-right: 2px; }
+        .vp-mini-cover { flex: none; width: 18px; height: 18px; border-radius: 4px; background: rgba(0,0,0,.12) center/cover no-repeat; }
+        .vp-mini .vp-eq { height: 10px; }
+        .vp-mini .vp-eq i { background: #d1582b; }
         .vp-panel-idx { margin-left: auto; font-family: Georgia, serif; font-style: italic; font-size: 12px; opacity: .6; }
 
         .vp-col-albums { flex: 0 0 auto; width: 320px; }
@@ -2564,7 +2568,7 @@ window.__ModuleLoader__.load({
           <div class="vp-qsublist"></div>
           <div class="vp-panel-sec">
             <div class="vp-qhead">
-              <span class="vp-qhead-title">音乐台</span>
+              <span class="vp-panel-icon">♪</span><span class="vp-qhead-title">音乐台</span>
               <span class="vp-panel-count">0 首</span>
               <span class="vp-qhead-grow"></span>
               <span class="vp-panel-idx">0 / 0</span>
@@ -3076,9 +3080,18 @@ window.__ModuleLoader__.load({
         tracks.forEach((track, i) => {
           const mini = document.createElement('div');
           mini.className = 'vp-mini' + (i === index ? ' on' : '');
+          const cover = document.createElement('i');
+          cover.className = 'vp-mini-cover';
+          if (track && track.coverUrl) cover.style.backgroundImage = 'url("' + track.coverUrl + '")';
           const name = document.createElement('span');
           name.textContent = (track && (track.title || track.path)) || '未知曲目';
-          mini.append(name);
+          mini.append(cover, name);
+          if (i === index) {
+            const eq = document.createElement('span');
+            eq.className = 'vp-eq';
+            eq.innerHTML = '<i></i><i></i><i></i>';
+            mini.append(eq);
+          }
           mini.addEventListener('click', () => switchTo(i));
           panelList.append(mini);
         });
