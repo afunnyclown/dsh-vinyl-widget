@@ -2072,12 +2072,21 @@ window.__ModuleLoader__.load({
         .vp-albums-head .vp-sec-title { font-family: Georgia, "Songti SC", "Noto Serif SC", serif; font-size: 19px; font-weight: 700; }
         .vp-album-link { margin-left: auto; background: transparent; border: 0; padding: 0; cursor: pointer; color: #d1582b; font-size: 11.5px; }
         .vp-album-link:hover { text-decoration: underline; }
-        .vp-album-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 8px 0; overflow-y: auto; min-height: 0; flex: 0 1 auto; }
+        .vp-album-grid {
+          display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 8px 2px 8px 0;
+          overflow-y: auto; min-height: 0; flex: 0 1 46%; scrollbar-width: thin;
+        }
+        .vp-album-grid::-webkit-scrollbar { width: 6px; }
+        .vp-album-grid::-webkit-scrollbar-thumb { background: rgba(0,0,0,.18); border-radius: 3px; }
+        .vp-album.dragging { opacity: .45; }
+        .vp-album.drag-over .vp-album-cover { box-shadow: 0 0 0 2px #d1582b inset; }
         .vp-album { border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; min-width: 0; }
         .vp-album-cover { width: 100%; aspect-ratio: 1/1; border-radius: 10px; background: #dedad2 center/cover no-repeat; border: 2px solid transparent; }
         .vp-album.on .vp-album-cover { border-color: #d1582b; }
         .vp-album-name { margin-top: 3px; font-size: 11px; opacity: .72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .vp-album-tracks { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding-top: 4px; }
+        .vp-album-tracks { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding-top: 4px; scrollbar-width: thin; }
+        .vp-album-tracks::-webkit-scrollbar { width: 6px; }
+        .vp-album-tracks::-webkit-scrollbar-thumb { background: rgba(0,0,0,.18); border-radius: 3px; }
         .vp-track-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; cursor: pointer; }
         .vp-track-row:hover { background: color-mix(in srgb, var(--dsw-alias-text-1, #1c1a17) 5%, transparent); }
         .vp-track-row.on { background: color-mix(in srgb, #d1582b 14%, transparent); }
@@ -2887,6 +2896,8 @@ window.__ModuleLoader__.load({
       const albumTracksEl = wrap.querySelector('.vp-album-tracks');
       const albumLink = wrap.querySelector('[data-lib-settings]');
       const ALBUM_KEY = 'dsh-vinyl-widget:albumSelected';
+      const ALBUM_ORDER_KEY = 'dsh-vinyl-widget:albumOrder';
+      let albumDragKey = '';
       let albums = [];
       let selectedAlbum = '';
       const dirOf = (p) => String(p || '').replace(/[\\/][^\\/]+$/, '').replace(/\\/g, '/');
@@ -2957,6 +2968,37 @@ window.__ModuleLoader__.load({
           name.className = 'vp-album-name';
           name.textContent = album.name;
           card.append(cover, name);
+          card.draggable = true;
+          card.addEventListener('dragstart', (ev) => {
+            albumDragKey = album.key;
+            card.classList.add('dragging');
+            try { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', album.key); } catch { /* ignore */ }
+          });
+          card.addEventListener('dragend', () => {
+            card.classList.remove('dragging');
+            albumGrid.querySelectorAll('.vp-album.drag-over').forEach((n) => n.classList.remove('drag-over'));
+          });
+          card.addEventListener('dragover', (ev) => {
+            ev.preventDefault();
+            try { ev.dataTransfer.dropEffect = 'move'; } catch { /* ignore */ }
+            card.classList.add('drag-over');
+          });
+          card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+          card.addEventListener('drop', (ev) => {
+            ev.preventDefault();
+            card.classList.remove('drag-over');
+            const from = albumDragKey;
+            const to = album.key;
+            if (!from || from === to) return;
+            const fromIndex = albums.findIndex((a) => a.key === from);
+            const toIndex = albums.findIndex((a) => a.key === to);
+            if (fromIndex < 0 || toIndex < 0) return;
+            const [moved] = albums.splice(fromIndex, 1);
+            albums.splice(toIndex, 0, moved);
+            try { localStorage.setItem(ALBUM_ORDER_KEY, JSON.stringify(albums.map((a) => a.key))); } catch { /* ignore */ }
+            renderAlbums();
+            renderTracks();
+          });
           card.addEventListener('click', () => {
             if (selectedAlbum === album.key) { playTracks(album.tracks, 0); return; }
             selectedAlbum = album.key;
@@ -2995,6 +3037,16 @@ window.__ModuleLoader__.load({
             map.get(dir).tracks.push(track);
           }
           albums = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true }));
+          let savedOrder = [];
+          try { savedOrder = JSON.parse(localStorage.getItem(ALBUM_ORDER_KEY) || '[]'); } catch { savedOrder = []; }
+          if (Array.isArray(savedOrder) && savedOrder.length) {
+            const rank = new Map(savedOrder.map((key, i) => [key, i]));
+            albums.sort((a, b) => {
+              const ra = rank.has(a.key) ? rank.get(a.key) : 1e9;
+              const rb = rank.has(b.key) ? rank.get(b.key) : 1e9;
+              return ra - rb;
+            });
+          }
           for (const album of albums) {
             album.tracks.sort((a, b) => String(a.path).localeCompare(String(b.path), 'zh-Hans-CN', { numeric: true }));
           }
